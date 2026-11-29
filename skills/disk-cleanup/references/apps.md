@@ -1,0 +1,7 @@
+# App and developer storage
+
+- **Game libraries.** Use the launcher's storage view. With Steam, verify source and destination in Settings → Storage before proposing a supported game move. Confirm local saves, mods and destination free space. Launch the moved game before removing a recovery copy. [Steam move guidance](https://help.steampowered.com/en/faqs/view/4bd4-4528-6b2e-8327)
+- **Xcode and SDKs.** List installed runtimes and identify those required by current projects. Use the owning SDK manager or Xcode's components UI. Simulator data can be separate. Preserve project source and uncommitted work. Explain download and rebuild costs. [Xcode components](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components) · [.NET removal guidance](https://learn.microsoft.com/en-us/dotnet/core/install/remove-runtime-sdk-versions)
+- **Docker.** Check environment overrides and the selected context locally. Only run `docker system df -v` when the owner confirms a local daemon and authorizes its inspection. It shows the daemon's accounting. Docker Desktop host disk usage can differ. Volumes can hold databases and stopped containers can contain needed changes. Avoid blanket prune and leave volumes and VM disk chains under their owning app. [Docker disk usage](https://docs.docker.com/reference/cli/docker/system/df/) · [Docker Desktop disk image](https://docs.docker.com/desktop/troubleshoot-and-support/faqs/macfaqs/)
+
+These are documented starting points. Verify installed versions and the actual UI before guiding a change.

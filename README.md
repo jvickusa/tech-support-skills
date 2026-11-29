@@ -1,7 +1,7 @@
 # Tech Support Skills
 
 Open-source Agent Skills for PC troubleshooting in Codex, Claude Code and other compatible agents.
-Investigate Wi-Fi drops, frozen calls or game stutter on Windows, macOS and Linux. Start with read-only
+Investigate Wi-Fi drops, frozen calls, game stutter or low disk space on Windows, macOS and Linux. Start with read-only
 checks, compare evidence and ask the agent for an offline report.
 
 See a [fictional diagnostics report](skills/internet-diagnostics/assets/report-example.md) or
@@ -15,7 +15,7 @@ With [Node.js](https://nodejs.org/) (including npm/npx) and [Git](https://git-sc
 npx skills add jvickusa/tech-support-skills
 ```
 
-The [Skills CLI](https://github.com/vercel-labs/skills) discovers all three skills and installs your selection
+The [Skills CLI](https://github.com/vercel-labs/skills) discovers all four skills and installs your selection
 for your selected agent. Follow any selection and confirmation prompts. Supported agents include Codex
 and Claude Code. By default, installation is scoped to the current project folder.
 
@@ -35,7 +35,7 @@ To select this skill and specific agents explicitly:
 npx skills add jvickusa/tech-support-skills --skill internet-diagnostics --agent codex claude-code
 ```
 
-Replace `internet-diagnostics` with `game-diagnostic` or `game-optimizer` to select a gaming skill.
+Replace `internet-diagnostics` with `game-diagnostic`, `game-optimizer` or `disk-cleanup` to select another skill.
 
 No Node.js or Git? Use [manual installation](docs/installation.md).
 **Python is not required for guided troubleshooting.** The agent can use commands already available
@@ -68,6 +68,7 @@ the [standalone HTML preview](skills/internet-diagnostics/assets/report-example.
 | [internet-diagnostics](skills/internet-diagnostics/SKILL.md) | Wi-Fi, DNS, VPN, congestion, buffering, calls and connection problems |
 | [game-diagnostic](skills/game-diagnostic/SKILL.md) | Low FPS, stutter, input delay, rubber-banding, crashes and loading stalls; read-only evidence first |
 | [game-optimizer](skills/game-optimizer/SKILL.md) | One authorized, reversible, evidence-backed experiment at a time; matched benchmarks and rollback decisions |
+| [disk-cleanup](skills/disk-cleanup/SKILL.md) | Low storage on Windows, macOS and Linux, guided cleanup review, and same-volume free-space comparison |
 
 Gaming skills support Windows, macOS and Linux, require no Python for guided use, and include their own
 workflow references and offline report templates. Optional capture tools are not installed automatically.
@@ -80,6 +81,13 @@ workflow references and offline report templates. Optional capture tools are not
 
 Invoke `$game-diagnostic` or `$game-optimizer` in Codex, or the corresponding slash command in Claude Code.
 The optimizer establishes a baseline when no diagnostic report exists; it does not require another installed skill.
+
+> Use disk-cleanup. My update ran out of space. Identify the affected volume and start read-only.
+> Show me one supported cleanup option and ask before any changes.
+
+Invoke `$disk-cleanup` in Codex or `/disk-cleanup` in Claude Code. Guided native inspection requires no
+Python. The optional metadata scanner is for supported local Linux filesystems. See the
+[fictional report](skills/disk-cleanup/assets/report-example.md).
 
 ## What internet-diagnostics covers
 

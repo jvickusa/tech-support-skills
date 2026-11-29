@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Disk cleanup report</title>
+  <style>
+    :root { color-scheme: light dark; font: 100%/1.6 system-ui, sans-serif; }
+    body { margin: 0; background: Canvas; color: CanvasText; }
+    main { max-width: 43rem; margin: 0 auto; padding: 2rem 1.25rem; overflow-wrap: anywhere; }
+    h1, h2 { line-height: 1.2; }
+    section { border-top: 1px solid GrayText; margin-top: 1.5rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Disk cleanup report</h1>
+  <p>These are fictional readings for a GNU/Linux workstation.</p>
+  <section><h2>Problem and baseline</h2><p>An update needed 5 GB on the affected volume. The initial reading showed 3,200,000,000 bytes available.</p></section>
+  <section><h2>Findings and coverage</h2><p>An approved personal folder contained large recordings. Two file names referred to one hard-linked file, and a sparse file&#x27;s logical size exceeded its allocated blocks. The inventory skipped two protected entries. System data and other mounts were outside scope.</p></section>
+  <section><h2>Candidates and recovery</h2><p>One recording was a personal-review candidate. Estimated recovery was unknown. The owner checked a copy on a separate volume and confirmed a backup before considering removal.</p></section>
+  <section><h2>Approval and outcome</h2><p>The owner approved removing that one recording through the file manager after checking the copy. The owner later approved permanently removing that item from Trash after reviewing it. Both actions completed.</p></section>
+  <section><h2>Same-volume verification</h2><p>Available space rose from 3,200,000,000 to 6,400,000,000 bytes, a signed change of +3,200,000,000 bytes. Background writes could influence the difference. The update then completed.</p></section>
+  <section><h2>Skipped actions and next check</h2><p>Backups, snapshots, app data and other recordings stayed outside the approved actions. No further cleanup was needed for the update.</p></section>
+</main>
+</body>
+</html>

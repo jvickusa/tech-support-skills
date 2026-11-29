@@ -1,3 +1,4 @@
+from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
 import re
@@ -60,6 +61,37 @@ class ReportTests(unittest.TestCase):
             text = (ASSETS / name).read_text(encoding='utf-8')
             self.assertNotRegex(text, r'\{\{[^}]+\}\}')
             self.assertIn('fictional readings', text)
+
+    def test_disk_cleanup_report_is_offline_and_escapes_text_slots(self):
+        assets = ASSETS.parent.parent / 'disk-cleanup/assets'
+        template = (assets / 'report.html').read_text(encoding='utf-8')
+        example = (assets / 'report-example.html').read_text(encoding='utf-8')
+        markdown = (assets / 'report-example.md').read_text(encoding='utf-8')
+        hostile = """</p><img src="https://invalid.example/"><script>alert('test')</script>&"""
+        simulated = re.sub(r'\{\{[a-z_]+\}\}', lambda _: escape(hostile), template)
+        self.assertIn('&lt;script&gt;', simulated)
+        for text in [example, simulated]:
+            parsed = ReportParser()
+            parsed.feed(text)
+            self.assertFalse(set(parsed.tags) & {'script', 'iframe', 'object', 'embed', 'form', 'img'})
+            self.assertFalse(parsed.resources)
+            self.assertFalse(parsed.links)
+            self.assertEqual(parsed.tags.count('h1'), 1)
+            self.assertIn("default-src 'none'", parsed.policies[0])
+            self.assertNotRegex(text, r'@import|url\(')
+        for text in [example, markdown]:
+            self.assertIn('fictional readings', text)
+            self.assertNotRegex(text, r'\{\{[^}]+\}\}|(?:/home/|C:\\Users|/Users/|volume_id|scope_id)')
+
+    def test_disk_cleanup_package_has_local_references(self):
+        skill = ASSETS.parent.parent / 'disk-cleanup'
+        self.assertIn('MIT License', (skill / 'LICENSE').read_text(encoding='utf-8'))
+        self.assertTrue((skill / 'scripts/storage.py').is_file())
+        self.assertIn('\nname: disk-cleanup\n', (skill / 'SKILL.md').read_text(encoding='utf-8'))
+        for source in [skill / 'SKILL.md', *skill.glob('references/*.md')]:
+            for url in re.findall(r'\]\(([^)]+)\)', source.read_text(encoding='utf-8')):
+                if not url.startswith('https://'):
+                    self.assertTrue((source.parent / url).is_file(), (source.name, url))
 
 
 if __name__ == '__main__':

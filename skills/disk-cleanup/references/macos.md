@@ -1,0 +1,7 @@
+# macOS with System Settings
+
+Open System Settings → General → Storage. Note the startup disk's available space and review Documents and Applications first. System Data includes several types of OS and app data. Use Disk Utility for the affected volume, recording the same volume and same displayed metric before and after. APFS volumes can share a container and available space can include purgeable storage. Time Machine can count local snapshots as available. Keep snapshots and backups under their supported retention controls.
+
+Choose individual personal files in Finder. Check a copy on a separate disk and confirm backup before removing its original. Review Trash contents and recovery before any emptying. Use the app's uninstaller where provided. Check whether Optimize Storage will require a network connection for local work. Keep Photos libraries, device backups and unknown Library folders with the managing app. Ask the user to review Storage categories in the UI if permissions hide data. This package uses guided inspection on macOS and does not require Full Disk Access.
+
+[Storage settings](https://support.apple.com/guide/mac-help/change-storage-settings-mchl3d437fbc/mac) · [Free up storage](https://support.apple.com/en-hk/102624) · [Time Machine local snapshots](https://support.apple.com/en-ca/102154) · [APFS](https://developer.apple.com/documentation/foundation/about-apple-file-system)

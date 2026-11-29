@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Disk cleanup report</title>
+  <style>
+    :root { color-scheme: light dark; font: 100%/1.6 system-ui, sans-serif; }
+    body { margin: 0; background: Canvas; color: CanvasText; }
+    main { max-width: 43rem; margin: 0 auto; padding: 2rem 1.25rem; overflow-wrap: anywhere; }
+    h1, h2 { line-height: 1.2; }
+    section { border-top: 1px solid GrayText; margin-top: 1.5rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Disk cleanup report</h1>
+  <p>{{report_note}}</p>
+  <section><h2>Problem and baseline</h2><p>{{problem_and_scope}}</p></section>
+  <section><h2>Findings and coverage</h2><p>{{observed_consumers_and_limits}}</p></section>
+  <section><h2>Candidates and recovery</h2><p>{{candidate_classification_estimate_risk_recovery}}</p></section>
+  <section><h2>Approval and outcome</h2><p>{{approved_action_and_result}}</p></section>
+  <section><h2>Same-volume verification</h2><p>{{before_after_signed_delta_and_confounders}}</p></section>
+  <section><h2>Skipped actions and next check</h2><p>{{skipped_failures_and_remaining_work}}</p></section>
+</main>
+</body>
+</html>
