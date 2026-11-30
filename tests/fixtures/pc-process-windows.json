@@ -1,0 +1,28 @@
+{
+  "previous": {
+    "elapsedMilliseconds": 2000,
+    "limited": true,
+    "rows": [
+      { "id": 10, "started": 1, "cpuSeconds": 4, "name": "FixtureWorker" },
+      { "id": 11, "started": 2, "cpuSeconds": 0, "name": "Reused" },
+      { "id": 12, "started": 3, "cpuSeconds": 1, "name": "Exited" },
+      { "id": 13, "started": 4, "cpuSeconds": 8, "name": "Reset" },
+      { "id": 14, "started": 5, "cpuSeconds": 9, "name": "Idle" },
+      { "id": 15, "started": 6, "cpuSeconds": 0, "name": "<script>test</script>" },
+      { "id": 16, "started": 7, "cpuSeconds": null, "name": "Unreadable" }
+    ]
+  },
+  "current": {
+    "elapsedMilliseconds": 4200,
+    "limited": false,
+    "rows": [
+      { "id": 10, "started": 1, "cpuSeconds": 7.5, "name": "FixtureWorker" },
+      { "id": 11, "started": 9, "cpuSeconds": 500, "name": "Reused" },
+      { "id": 13, "started": 4, "cpuSeconds": 0, "name": "Reset" },
+      { "id": 14, "started": 5, "cpuSeconds": 9, "name": "Idle" },
+      { "id": 15, "started": 6, "cpuSeconds": 1.5, "name": "<script>test</script>" },
+      { "id": 16, "started": 7, "cpuSeconds": 1, "name": "Unreadable" },
+      { "id": 17, "started": 8, "cpuSeconds": 1, "name": "New" }
+    ]
+  }
+}

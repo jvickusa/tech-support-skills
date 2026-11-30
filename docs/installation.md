@@ -9,7 +9,7 @@ Or, if Git is installed:
 git clone https://github.com/jvickusa/tech-support-skills.git
 ```
 
-Choose `internet-diagnostics`, `game-diagnostic`, `game-optimizer`, or `disk-cleanup`. Copy the **whole** corresponding folder
+Choose `internet-diagnostics`, `game-diagnostic`, `game-optimizer`, `disk-cleanup`, or `pc-diagnostics`. Copy the **whole** corresponding folder
 under `skills/`, including references, assets, license and any scripts. Each skill installs independently.
 Review any existing installation before replacing it.
 

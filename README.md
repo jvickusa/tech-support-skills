@@ -35,7 +35,7 @@ To select this skill and specific agents explicitly:
 npx skills add jvickusa/tech-support-skills --skill internet-diagnostics --agent codex claude-code
 ```
 
-Replace `internet-diagnostics` with `game-diagnostic`, `game-optimizer` or `disk-cleanup` to select another skill.
+Replace `internet-diagnostics` with `game-diagnostic`, `game-optimizer`, `disk-cleanup` or `pc-diagnostics` to select another skill.
 
 No Node.js or Git? Use [manual installation](docs/installation.md).
 **Python is not required for guided troubleshooting.** The agent can use commands already available
@@ -69,6 +69,7 @@ the [standalone HTML preview](skills/internet-diagnostics/assets/report-example.
 | [game-diagnostic](skills/game-diagnostic/SKILL.md) | Low FPS, stutter, input delay, rubber-banding, crashes and loading stalls; read-only evidence first |
 | [game-optimizer](skills/game-optimizer/SKILL.md) | One authorized, reversible, evidence-backed experiment at a time; matched benchmarks and rollback decisions |
 | [disk-cleanup](skills/disk-cleanup/SKILL.md) | Low storage on Windows, macOS and Linux, guided cleanup review, and same-volume free-space comparison |
+| [pc-diagnostics](skills/pc-diagnostics/SKILL.md) | Slow Windows 11 apps and desktops, matched Task Manager observations, and optional local PowerShell sampling |
 
 Gaming skills support Windows, macOS and Linux, require no Python for guided use, and include their own
 workflow references and offline report templates. Optional capture tools are not installed automatically.
@@ -89,6 +90,12 @@ Invoke `$disk-cleanup` in Codex or `/disk-cleanup` in Claude Code. Guided native
 Python. The optional metadata scanner is for supported local Linux filesystems. See the
 [fictional report](skills/disk-cleanup/assets/report-example.md).
 For manual cleanup steps, see the [Windows](https://whyismyinternetcrap.com/guides/free-disk-space-windows), [macOS](https://whyismyinternetcrap.com/guides/free-disk-space-macos), or [GNU/Linux](https://whyismyinternetcrap.com/guides/free-disk-space-linux) guide.
+
+> Use pc-diagnostics. My Windows 11 desktop slows down even when CPU looks quiet. Help me time one local task and decide what to watch in Task Manager. Keep the checks read-only.
+
+Invoke `$pc-diagnostics` in Codex or `/pc-diagnostics` in Claude Code. Use Task Manager alone or preview
+the optional [local sampler](skills/pc-diagnostics/references/collection.md). Use the
+[offline Markdown template](skills/pc-diagnostics/assets/report.md) for a reviewed summary.
 
 ## What internet-diagnostics covers
 

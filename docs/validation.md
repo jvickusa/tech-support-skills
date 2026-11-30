@@ -71,3 +71,15 @@ Browser PDF generation and offline section navigation succeeded. The automation 
 so visual inspection used localhost; the artifact itself has no server dependencies.
 
 Storage inventory follow-up priorities are in [the storage backlog](storage-inventory.md).
+
+## PC diagnostics candidate, 2026-11-29
+
+Design draws from the [slow Windows PC research handoff](https://github.com/jvickusa/crap-internet/blob/a9c62f32281603614eb20c10b5c058e33695f66a/docs/editorial/slow-windows-pc/research.md) at `a9c62f32281603614eb20c10b5c058e33695f66a`. The skill includes the [manual Windows checks](../skills/pc-diagnostics/references/windows.md) and [collector contract](../skills/pc-diagnostics/references/collection.md).
+
+**Native.** Windows 11 Home build 26200, x64, en-US, standard user, Windows PowerShell 5.1 and PowerShell 7.6.9. Both shells returned inventory including the system volume, and observed timed rows. Three-sample runs returned all six counters and process windows after the first sample. Opt-in process labels appeared in both shells. Default JSON excluded process labels and identity fields. PowerShell 7 returned all 15 rows in 32.0 seconds under the 45-second limit. Adjacent process windows took 2.04–2.37 seconds in that run. Ctrl+C interrupted one 15-sample run in a PowerShell 7 test terminal. The collector child was observed before interruption and was gone afterward. A native PowerShell 7 query with one real and one intentionally invalid counter returned the real counter. An all-invalid query returned no samples. Only aggregate check results were retained. No fault was induced and exact collector overhead was unmeasured.
+
+**Fixtures.** Both PowerShell versions passed counter-status and process-window tests, including missing and zero readings, PID reuse, exited and inaccessible processes, reset CPU time, timestamps and unsafe labels. A disposable child process exercised timeout, partial row retention, child exit and output caps. These fixtures simulate failure or provider input. They do not establish localized counter availability or real PID reuse during a capture. Windows Python discovery ran 37 tests, with 29 passes and eight Linux-only skips. The five Node TURN tests also passed.
+
+**Packaging.** The standalone license and document links passed the repository tests. The upstream `skills-ref validate` passed at `69ef37e9424c0a7ea9dd2293b559e43ec8176379`. A local legacy `quick_validate.py` rejected the `compatibility` key, which the upstream validator accepts and the existing disk-cleanup skill also uses.
+
+Coverage is limited to one English-counter Windows 11 host. Localized or managed PCs, ARM64, cancellation in other shell hosts and user-run troubleshooting outcomes remain unverified. Per-drive activity and GPU evidence use the built-in UI. Sensor and drive-health collection are outside the collector’s scope. The collector’s failures use the manual fallback.

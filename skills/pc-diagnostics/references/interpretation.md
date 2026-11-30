@@ -1,0 +1,14 @@
+# Interpret the slowdown
+
+| Where the evidence leads | Next observation |
+| --- | --- |
+| Sustained CPU activity | Sort by CPU and look for the same row across the slow window. Check the app’s own progress. Expected encoding, scanning or updating can use CPU. Recheck when the work finishes. Persistent System or interrupt activity warrants noting a repeatable trigger for support. |
+| Low total CPU | Compare the logical processor graphs. One busy logical processor can be hidden in the aggregate. If graphs stay quiet, compare local vs remote data, disk response, memory and the power source. A display refresh can miss short spikes. |
+| High RAM use | Record **Available** and **Committed** current and limit. Cache can be reclaimed. Commitment measures promises backed by memory or paging files. Check whether low available memory or a tight commit margin aligns with stalls. In **Resource Monitor → Memory**, hard faults include mapped-file reads, so corroborate them with memory and task timing. |
+| Busy disk | Note disk number and mapped volume if shown, active time, response ms, and read/write speed. In **Resource Monitor → Disk**, look for matching activity on the affected drive. High active time with low throughput can reflect small requests or long waits. Free capacity is a separate measurement. Stop routine tests on drive warnings, unusual mechanical clicking, unreadable files or a disappearing disk. |
+| Display or video | Compare the relevant GPU and engine, such as 3D or video decode. Windows may report the busiest engine as overall usage. Compare the affected app with an ordinary local task before escalating to game or display support. |
+| No repeatable resource change | Record when it happens, which local tasks respond, what changed recently, and what the capture missed. Report incomplete evidence and give one next observation. |
+
+Cite time windows and readings for each hypothesis. Treat an isolated clue as low confidence. A recurring pattern with matching task timing and a second corroborating observation gives more confidence within that workload. A matched A/B with one change can strengthen or weaken an explanation. Check other explanations such as caching, background work or changing input before drawing a conclusion.
+
+See Microsoft’s [system commit guidance](https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/introduction-to-the-page-file), [paging counter guidance](https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/how-to-determine-the-appropriate-page-file-size-for-64-bit-versions-of-windows), [storage warnings](https://support.microsoft.com/en-us/windows/experience/storage-filemanagement/what-to-do-about-a-critical-warning-for-a-storage-device), and [GPU engine accounting](https://devblogs.microsoft.com/directx/gpus-in-the-task-manager/).

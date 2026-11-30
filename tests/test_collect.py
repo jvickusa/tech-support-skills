@@ -177,7 +177,7 @@ class PackagingTests(unittest.TestCase):
                         self.assertTrue((path.parent / destination.split("#")[0]).exists())
 
     def test_standalone_skill_preserves_mit_license(self):
-        for skill in ["internet-diagnostics", "game-diagnostic", "game-optimizer"]:
+        for skill in ["internet-diagnostics", "game-diagnostic", "game-optimizer", "pc-diagnostics"]:
             with self.subTest(skill=skill):
                 self.assertEqual((ROOT / "LICENSE").read_bytes(), (ROOT / "skills" / skill / "LICENSE").read_bytes())
 
