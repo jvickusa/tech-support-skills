@@ -74,6 +74,9 @@ the [standalone HTML preview](skills/internet-diagnostics/assets/report-example.
 Gaming skills support Windows, macOS and Linux, require no Python for guided use, and include their own
 workflow references and offline report templates. Optional capture tools are not installed automatically.
 
+If you already have a verified frame-interval sequence, game-diagnostic includes an optional
+[offline Python analyzer](skills/game-diagnostic/references/frame-analysis.md).
+
 > Use game-diagnostic. My game starts stuttering after ten minutes. Start read-only, help me reproduce it,
 > and compare frame timing with relevant CPU, GPU, memory, storage and power evidence.
 

@@ -1,0 +1,39 @@
+{
+  "method": "frametime-v1",
+  "calculations": [
+    {
+      "name": "rare hitch p99 misses and strict budget equality",
+      "groups": [[99, 10], [1, 100]],
+      "target": 100,
+      "budget": 10,
+      "invalid": 0,
+      "summary": {"count": 100, "total": 1090, "average": 91.74311926605505, "p50": 10, "p95": 10, "p99": 10, "max": 100, "tailCount": 1, "low": 10, "overCount": 1, "overTimeShare": 0.09174311926605505}
+    },
+    {
+      "name": "exact tail count through ties",
+      "groups": [[1, 100], [19, 20], [980, 10]],
+      "target": 100,
+      "budget": 10,
+      "invalid": 0,
+      "summary": {"count": 1000, "total": 10280, "average": 97.27626459143968, "p50": 10, "p95": 10, "p99": 20, "max": 100, "tailCount": 10, "low": 35.714285714285715, "overCount": 20, "overTimeShare": 0.04669260700389105}
+    },
+    {
+      "name": "fractional tail count rounds up and absent budget stays absent",
+      "groups": [[99, 10], [1, 20], [1, 80]],
+      "target": null,
+      "budget": null,
+      "invalid": 0,
+      "summary": {"count": 101, "total": 1090, "average": 92.66055045871559, "p50": 10, "p95": 10, "p99": 20, "max": 80, "tailCount": 2, "low": 20, "overCount": null, "overTimeShare": null}
+    },
+    {
+      "name": "invalid values excluded with counts",
+      "groups": [[1, 10], [1, -1], [1, 0], [1, null], [1, "Infinity"]],
+      "target": 100,
+      "budget": 10,
+      "invalid": 4,
+      "summary": {"count": 1, "total": 10, "average": 100, "p50": 10, "p95": 10, "p99": 10, "max": 10, "tailCount": 1, "low": 100, "overCount": 0, "overTimeShare": 0}
+    },
+    {"name": "empty capture", "groups": [], "target": 60, "budget": 16.666666666666668, "invalid": 0, "summary": null},
+    {"name": "no usable intervals", "groups": [[1, null], [1, 0]], "target": 0, "budget": null, "invalid": 2, "summary": null}
+  ]
+}

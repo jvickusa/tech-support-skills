@@ -5,11 +5,9 @@ Design input: `crap-internet/docs/tech-support-game-research.md` (2026-10-13). S
 Research is not a verified command specification. Platform references link primary sources;
 agents inspect installed help and current game/vendor compatibility before choosing commands.
 
-Frame-pacing candidate provenance: [gaming frame pacing](https://github.com/jvickusa/crap-internet/blob/aa37b1880b466c4d8cce1308df2a83ef79621c1a/docs/editorial/gaming-frame-pacing/research.md), [gaming optimization](https://github.com/jvickusa/crap-internet/blob/bb94b724cc9852ad32b30c1e9d34bee632b2fa16/docs/editorial/gaming-optimization-research/research.md) and [slow Windows PC](https://github.com/jvickusa/crap-internet/blob/a9c62f32281603614eb20c10b5c058e33695f66a/docs/editorial/slow-windows-pc/research.md). The installed skills include their own procedure and `frametime-v1` definitions. Platform-specific capture, analysis scripts and automated A/B remain outside this candidate.
+Frame-pacing candidate provenance: [gaming frame pacing](https://github.com/jvickusa/crap-internet/blob/aa37b1880b466c4d8cce1308df2a83ef79621c1a/docs/editorial/gaming-frame-pacing/research.md), [gaming optimization](https://github.com/jvickusa/crap-internet/blob/bb94b724cc9852ad32b30c1e9d34bee632b2fa16/docs/editorial/gaming-optimization-research/research.md) and [slow Windows PC](https://github.com/jvickusa/crap-internet/blob/a9c62f32281603614eb20c10b5c058e33695f66a/docs/editorial/slow-windows-pc/research.md).
 
-Skills package guidance and report templates, not an automated collector/change executor. No parser,
-schema validator, timeline synchronizer or automatic redactor is claimed. Optional JSON is a reviewed
-handoff convention; website integration is not implemented.
+The optional [offline frame analysis](../skills/game-diagnostic/references/frame-analysis.md) reads one normalized JSON stream. Its synthetic [golden vectors](../tests/fixtures/frame-timing.json) match the [website fixture at the first candidate](https://github.com/jvickusa/crap-internet/blob/425a00956993dae3d8224f42afb2c4c997882e67/tests/fixtures/frame-timing.json). Direct comparison of Python and TypeScript returned identical numeric results on those vectors, the browser’s synthetic example and the selected 197-row single stream of PresentMon’s pinned upstream regression artifact. These checks validate math and the normalized handoff. Native capture, timeline synchronization and automated A/B remain deferred. The optional report JSON convention serves a separate reviewed summary.
 
 Run repository tests and skill-creator `quick_validate.py` for both folders. Report tests check offline HTML
 safety, anchors and embedded font notices. They cannot establish diagnostic reasoning, capture accuracy,
