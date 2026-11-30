@@ -15,7 +15,7 @@ With [Node.js](https://nodejs.org/) (including npm/npx) and [Git](https://git-sc
 npx skills add jvickusa/tech-support-skills
 ```
 
-The [Skills CLI](https://github.com/vercel-labs/skills) discovers all four skills and installs your selection
+The [Skills CLI](https://github.com/vercel-labs/skills) discovers all five skills and installs your selection
 for your selected agent. Follow any selection and confirmation prompts. Supported agents include Codex
 and Claude Code. By default, installation is scoped to the current project folder.
 
