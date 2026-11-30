@@ -88,6 +88,7 @@ The optimizer establishes a baseline when no diagnostic report exists; it does n
 Invoke `$disk-cleanup` in Codex or `/disk-cleanup` in Claude Code. Guided native inspection requires no
 Python. The optional metadata scanner is for supported local Linux filesystems. See the
 [fictional report](skills/disk-cleanup/assets/report-example.md).
+For manual cleanup steps, see the [Windows](https://whyismyinternetcrap.com/guides/free-disk-space-windows), [macOS](https://whyismyinternetcrap.com/guides/free-disk-space-macos), or [GNU/Linux](https://whyismyinternetcrap.com/guides/free-disk-space-linux) guide.
 
 ## What internet-diagnostics covers
 
