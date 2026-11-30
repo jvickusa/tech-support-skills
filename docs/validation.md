@@ -69,3 +69,5 @@ Playwright CLI inspected the preview at 1280px desktop and 375px mobile, light/d
 Mobile had no document overflow; the evidence table scrolls within its labeled region.
 Browser PDF generation and offline section navigation succeeded. The automation tool blocks file URLs,
 so visual inspection used localhost; the artifact itself has no server dependencies.
+
+Storage inventory follow-up priorities are in [the storage backlog](storage-inventory.md).
