@@ -24,6 +24,12 @@ point; exact queue unknown. Gateway ICMP deprioritization can also affect replie
 Reduce competing load first. Router SQM/AQM may help when supported; configuration needs approval.
 No fixed bandwidth percentage or endpoint DSCP tweak without device-specific evidence.
 
+If the user controls the troublesome transfer, compare app behavior during a pause, resume and
+second pause before proposing equipment changes. Log achieved rate as well as delay. Different load
+methods, endpoints or window lengths can explain disagreement between tests. AQM manages queues,
+shaping controls rate, and flow queueing distributes service. Verify both throughput and the app
+after any approved router change, and restore the saved setting if the tradeoff fails the user's goal.
+
 ## Gaming
 
 Distinguish render/frame stalls from ping spikes, rubber-banding, disconnects, or matchmaking failure.
@@ -50,3 +56,10 @@ failed relay establishment means unavailable, never 100% loss.
 Separate lookup, known-IP reachability, and HTTPS/application behavior. HTTPS by literal IP can fail certificate
 validation; do not mistake that for a network fault. Repeat bounded good/bad windows and one reproduction.
 Universal latency thresholds do not replace controlled comparison and workload context.
+
+Compare an affected hostname and a working reference on the configured resolver. Record a negative
+answer, server failure and timeout separately. Browser Secure DNS, VPN split DNS, proxies and caches
+can explain disagreement with a command. Check policy before changes, especially for private names.
+When Wi-Fi remains associated, check captive sign-in, selected address/route, gateway and a second
+device before changing DNS. Use [timestamped observations](observations.md) to align symptom, workload,
+association and command windows. A post-recovery check describes the recovered connection.

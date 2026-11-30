@@ -2,6 +2,20 @@
 
 Gaming skills: see [packaging limits and behavioral acceptance](game-validation.md).
 
+## Timestamped network observations, November 30, 2026
+
+Windows Python 3.10 and 3.14 each ran 46 tests with 8 platform-specific skips. Five Node TURN fixture tests
+and the skill frontmatter validator passed. A two-request Windows loopback run exercised the
+actual collector and offline parser. The export retained the ICMP command window without
+the target address or invented per-reply timestamps. Synthetic cases exercise deadlines,
+unavailable results, cancellation, clock changes, rejected inputs and the Markdown report excerpt.
+
+Native per-attempt adapters require real windows with controlled reply, deadline, unreachable,
+permission, interruption and cancellation cases, plus locale/family differences as applicable.
+WLAN association, mesh backhaul, router settings and VPN comparisons require authorized native
+hardware or clients and matched controls. Windows loopback establishes no radio, tunnel or
+provider behavior. The raw report and optional export are separate.
+
 Run `python -m unittest discover -s tests -v` from repository root.
 CI covers Python 3.10 and 3.14 on Windows, macOS and Linux, including local baseline execution.
 Baseline output is discarded, not uploaded as an artifact. Mocked command tests check flags and failure handling;

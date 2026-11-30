@@ -7,6 +7,7 @@ import ipaddress
 import json
 import locale
 import os
+from pathlib import Path
 import platform
 import re
 import shutil
@@ -14,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from uuid import uuid4
 
 OUTPUT_LIMIT = 24_000
 INSPECT_TIMEOUT = 15
@@ -21,7 +23,7 @@ TRACE_TIMEOUT = 45
 
 
 def timestamp():
-    return datetime.now().astimezone().isoformat(timespec="seconds")
+    return datetime.now().astimezone().isoformat(timespec="milliseconds")
 
 
 def target(value):
@@ -171,6 +173,7 @@ def run(name, argv, timeout):
             record["truncated"] = len(raw) > OUTPUT_LIMIT
             encoding = "utf-8" if name not in ("gateway-ping", "target-ping", "trace") or platform.system() != "Windows" else locale.getpreferredencoding(False)
             record["output"] += raw[:OUTPUT_LIMIT].decode(encoding, errors="replace")
+    record["finished_at"] = timestamp()
     record["duration_seconds"] = round(time.monotonic() - started, 3)
     return record
 
@@ -190,6 +193,21 @@ def markdown(report):
     return "\n".join(lines) + "\n"
 
 
+def observation_lines(report, phase):
+    """Project process windows; native ping output has no per-probe timestamps."""
+    run_id = uuid4().hex
+    series = {"gateway-ping": "gateway-icmp", "target-ping": "remote-icmp",
+              "system-dns": "system-dns", "tcp-443": "tcp-443", "trace": "trace"}
+    for seq, item in enumerate(report["observations"], 1):
+        yield json.dumps({
+            "v": 1, "run": run_id, "seq": seq, "kind": "window", "phase": phase,
+            "series": series.get(item["id"], "local-inspection"), "at": item["started_at"],
+            "end": item["finished_at"], "elapsed_ms": round(item["duration_seconds"] * 1000),
+            "status": "cancelled" if item.get("interrupted") else item["status"],
+            "truncated": item["truncated"],
+        })
+
+
 def parser():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--target", type=target, help="Authorized hostname/IP; adds ICMP, system DNS, TCP 443")
@@ -201,6 +219,10 @@ def parser():
     cli.add_argument("--vpn", action="store_true", help="Inspect VPN/proxy/policy state; never disconnect or collect secrets")
     cli.add_argument("--dry-run", action="store_true", help="Print command plan without executing")
     cli.add_argument("--format", choices=("json", "markdown"), default="json")
+    cli.add_argument("--observations", type=Path,
+                     help="Also save timestamped JSONL windows to a new local file")
+    cli.add_argument("--phase", choices=("unknown", "idle", "load", "recovery"), default="unknown",
+                     help="Workload label for observation windows; keep conditions stable")
     return cli
 
 
@@ -209,6 +231,8 @@ def main(argv=None):
     args = cli.parse_args(argv)
     if args.trace and not args.target:
         cli.error("--trace requires --target")
+    if args.phase != "unknown" and not args.observations:
+        cli.error("--phase requires --observations")
     if args.target:
         try:
             if str(ipaddress.ip_address(args.target).version) != args.family:
@@ -224,6 +248,8 @@ def main(argv=None):
         print(json.dumps([{"id": name, "command": cmd, "timeout_seconds": timeout}
                           for name, cmd, timeout in commands], indent=2))
         return 0
+    if args.observations and (args.observations.exists() or args.observations.is_symlink()):
+        cli.error("--observations requires a new file")
     print("Read-only collection. Output contains sensitive network data; no upload. Ctrl+C cancels.", file=sys.stderr)
     report = {"schema_version": 1, "captured_at": timestamp(), "os": system,
               "os_release": platform.release(), "observations": []}
@@ -231,13 +257,26 @@ def main(argv=None):
         for name, cmd, timeout in commands:
             observation = run(name, cmd, timeout)
             report["observations"].append(observation)
-            if observation.pop("interrupted", False):
+            if observation.get("interrupted"):
                 report["cancelled"] = True
                 break
     except KeyboardInterrupt:
         report["cancelled"] = True
+    export_failed = False
+    if args.observations and report["observations"]:
+        try:
+            with args.observations.open("x", encoding="utf-8", newline="\n") as output:
+                for line in observation_lines(report, args.phase):
+                    output.write(line + "\n")
+        except OSError:
+            print("Could not save observation file. Raw report follows.", file=sys.stderr)
+            export_failed = True
+    for observation in report["observations"]:
+        observation.pop("interrupted", None)
     print(markdown(report) if args.format == "markdown" else json.dumps(report, indent=2, ensure_ascii=True))
-    return 130 if report.get("cancelled") else 0
+    if report.get("cancelled"):
+        return 130
+    return 1 if export_failed else 0
 
 
 if __name__ == "__main__":

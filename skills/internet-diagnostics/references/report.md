@@ -46,10 +46,15 @@ Redact usernames/device names, addresses, SSIDs/BSSIDs/MACs/GUIDs, private domai
 meeting links, accounts, locations, and neighboring networks unless essential for private support.
 Review archives manually; automatic redaction cannot guarantee privacy. Sharing requires separate authorization.
 
+For an intermittent or load-dependent issue, use the [timestamped observation contract](observations.md).
+Build the report from representative windows and reviewed app notes. Keep capture gaps, command errors,
+and checks that ran after recovery visible. Include the provider correlation request when several devices
+show the same failure. Keep raw files separate from the excerpt.
+
 ## Local collector JSON, version 1
 
 Envelope: `schema_version`, `captured_at`, `os`, `os_release`, `observations`.
-Observation: `id`, `started_at`, `duration_seconds`, `command` (argument array), `status`
+Observation: `id`, `started_at`, `finished_at` (present on new captures), `duration_seconds`, `command` (argument array), `status`
 (`ok`, `error`, `timeout`, `unavailable`), `exit_code` (integer/null), `output`, `truncated` (boolean).
 Stdout/stderr merged; output capped per command. `ok` means successful process exit, not healthy networking.
 Errors/timeouts may retain useful partial evidence. Cancellation emits completed observations plus

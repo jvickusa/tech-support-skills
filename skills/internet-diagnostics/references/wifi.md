@@ -34,6 +34,18 @@ Do not run active scans while judging latency. Mesh backhaul, client radio/drive
 AP load, power saving, and placement remain alternatives. A clean gateway test alone does not prove Wi-Fi healthy.
 Do not diagnose a faulty AP from one intermediate response or a single signal reading.
 
+For mesh, record the client-to-point link separately from the point's upstream connection. Use the
+controller's serving point, parent and backhaul type where exposed. Keep unknowns. Compare main AP,
+satellite Wi-Fi and direct Ethernet to the main router. Satellite Ethernet can still use wireless
+backhaul. Record alias and association before/after a handoff. If a point move is approved, test the
+original problem location again and restore placement if coverage or performance declines.
+
+For slow or unstable Ethernet, map cable, wall jack, dock, switch and router segments. Observe the
+adapter's negotiated rate and whether the link or adapter disappears. Use the same workload on a
+short known-good cable at the main router as a control. With owner approval, reintroduce segments
+one at a time or compare cable first and port second. Leave negotiation automatic. Inspect
+counter changes only over comparable windows. Follow the relevant platform reference for commands.
+
 ## Recommend and report
 
 Placement or Ethernet can be useful evidence-backed options. Channel/band, driver, power-saving,

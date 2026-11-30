@@ -44,6 +44,9 @@ baseline inspection requires no elevation.
    TCP success does not prove game/media UDP health. Optional
    `scripts/collect.py --gateway <literal-IP> --target <host-or-IP> --count 20` collects bounded observations.
    JSON is default; `--format markdown` produces readable evidence. Both contain private raw output.
+   For repeated spikes, interruptions, load or support reports, follow [timestamped observations](references/observations.md).
+   With approval, `--observations incident.jsonl` saves bounded command windows alongside the raw report.
+   Use `scripts/observations.py` to validate and summarize the file offline.
 5. **Investigate:** load [Wi-Fi](references/wifi.md) for radio/local wireless issues,
    [VPN](references/vpn.md) for tunnel-dependent problems, or [TURN/WebRTC](references/turn.md) for media/relay failures.
    Optional collector `--wifi`/`--vpn` profiles inspect state without changing settings.
