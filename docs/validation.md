@@ -103,3 +103,9 @@ Design draws from the [slow Windows PC research handoff](https://github.com/jvic
 **Packaging.** The standalone license and document links passed the repository tests. The upstream `skills-ref validate` passed at `69ef37e9424c0a7ea9dd2293b559e43ec8176379`. A local legacy `quick_validate.py` rejected the `compatibility` key, which the upstream validator accepts and the existing disk-cleanup skill also uses.
 
 Coverage is limited to one English-counter Windows 11 host. Localized or managed PCs, ARM64, cancellation in other shell hosts and user-run troubleshooting outcomes remain unverified. Per-drive activity and GPU evidence use the built-in UI. Sensor and drive-health collection are outside the collector’s scope. The collector’s failures use the manual fallback.
+
+## Windows and developer storage reference expansion, November 30, 2026
+
+The Windows reference covers AppData ownership, allocation versus volume counters, after-action retention, Windows Update and OneDrive. The app reference covers configured manager caches, Docker endpoint and builder ownership, and WSL guest versus host readings. The report reference adds a decimal-GB illustrative worksheet matched to the website example. The existing approval and offline report contracts apply.
+
+Windows Python 3.14 ran 47 tests with 8 platform-specific skips. Five Node TURN tests and upstream `skills-ref validate` passed. The Linux ext4 inventory and comparison code and fixtures are untouched. The running WSL environment lacked Python for the native ext4 fixture run. The extension is reference-based. A native Windows scanner, live Docker and WSL reclamation, cloud/update cleanup effects and native cross-platform manager checks need their own validation. Neither generic disk compaction nor automatic container or volume deletion is part of this package.
