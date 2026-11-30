@@ -47,12 +47,25 @@ class ObservationTests(unittest.TestCase):
             [collect.sys.executable, str(SKILL / "scripts/observations.py"),
              str(SKILL / "assets/observations-example.jsonl"), "--support-run",
              "0123456789abcdef0123456789abcdef"],
-            capture_output=True, text=True, check=True,
+            capture_output=True, encoding="utf-8", check=True,
         ).stdout
         self.assertIn("2026-11-30T01:03:01.000+00:00 to 2026-11-30T01:03:16.000+00:00", result)
         self.assertIn("deadline 1, reply 1. median 94 ms", result)
         self.assertIn("unavailable 1. RTT unavailable", result)
+        self.assertIn("SYNTHETIC", result)
         self.assertNotIn("0123456789abcdef", result)
+
+    def test_legacy_is_unknown_and_mixed_provenance_is_separate(self):
+        probe = observations.parse(FIXTURE)[2]
+        legacy = {key: value for key, value in probe.items() if key != "evidence"}
+        legacy.update(v=1, seq=10)
+        result = observations.summarize(observations.parse(encode([probe, legacy])))
+        self.assertEqual(result["evidence_counts"], {"synthetic": 1, "unknown": 1})
+        self.assertEqual(len(result["probe_series"]), 2)
+        self.assertIn("UNKNOWN", observations.support_excerpt(result))
+        for bad in [{**probe, "evidence": "unknown"}, {**legacy, "v": 2}, {**probe, "v": 1}]:
+            with self.assertRaises(ValueError):
+                observations.parse(encode([bad]))
 
     def test_clock_and_input_order_are_flagged(self):
         rows = observations.parse(FIXTURE)
@@ -79,7 +92,7 @@ class ObservationTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "line 1"):
                 observations.parse(encode([{**row, **change}]))
         for data in [b"", b"\xff", b"x" * 1025, b"x" * 2_000_001, b"\n" * 4002,
-                     FIXTURE + FIXTURE, FIXTURE.replace(b'"v":1', b'"v":1,"v":1')]:
+                     FIXTURE + FIXTURE, FIXTURE.replace(b'"v":2', b'"v":2,"v":2')]:
             with self.subTest(size=len(data)), self.assertRaises(ValueError):
                 observations.parse(data)
 
@@ -109,6 +122,7 @@ class ObservationTests(unittest.TestCase):
                 self.assertNotIn(b"192.0.2.1", payload)
                 rows = observations.parse(payload)
                 self.assertTrue(all(row["kind"] == "window" for row in rows))
+                self.assertTrue(all(row["evidence"] == "collected" for row in rows))
                 self.assertEqual((rows[-1]["series"], rows[-1]["status"], rows[-1]["phase"]),
                                  ("gateway-icmp", "cancelled", "load"))
                 called = run.call_count

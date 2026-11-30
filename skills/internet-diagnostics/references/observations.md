@@ -17,13 +17,16 @@ Replace the uppercase arguments. The collector uses sequential, bounded native c
 
 Use two separately started finite terminals for overlapping gateway and remote comparisons. Record each start and end independently. A sequential collector run shows what each command recorded in its own window. Avoid background monitoring or active tests during important calls unless approved.
 
-## JSONL version 1
+## JSONL versions 1 and 2
+
+The collector writes v2. Each v2 row requires one evidence classification. Legacy v1 has no classification field. Reports label those rows unknown without inferring their origin, even if adjacent rows declare provenance. Counts and reply statistics keep provenance groups separate. A declaration identifies the source claimed by the producer and cannot authenticate timestamps or attest to a real incident.
 
 UTF-8, one JSON object per line. Limits are 2,000,000 bytes, 4,000 observations and 1,024 bytes per line. Blank lines count toward the line cap. Every row has these fields.
 
 | Field | Meaning |
 | --- | --- |
-| `v` | Integer 1 |
+| `v` | Integer 2 for new records. Legacy integer 1 is accepted |
+| `evidence` | Required in v2. Use `collected` for producer observations, `user-provided` for manual records, or `synthetic` for invented data. Omit in v1 |
 | `run` | 32 lowercase hexadecimal characters identifying one capture |
 | `seq` | Integer 1–4000, unique per run. Assign by observation start order. Holes carry no inferred status |
 | `kind` | `window`, `probe` or `event` |

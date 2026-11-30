@@ -200,7 +200,7 @@ def observation_lines(report, phase):
               "system-dns": "system-dns", "tcp-443": "tcp-443", "trace": "trace"}
     for seq, item in enumerate(report["observations"], 1):
         yield json.dumps({
-            "v": 1, "run": run_id, "seq": seq, "kind": "window", "phase": phase,
+            "v": 2, "evidence": "collected", "run": run_id, "seq": seq, "kind": "window", "phase": phase,
             "series": series.get(item["id"], "local-inspection"), "at": item["started_at"],
             "end": item["finished_at"], "elapsed_ms": round(item["duration_seconds"] * 1000),
             "status": "cancelled" if item.get("interrupted") else item["status"],

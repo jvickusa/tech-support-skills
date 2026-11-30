@@ -1,7 +1,7 @@
-{"v":1,"run":"0123456789abcdef0123456789abcdef","phase":"load","seq":1,"kind":"event","at":"2026-11-29T19:03:00-06:00","event":"workload-start"}
-{"v":1,"run":"0123456789abcdef0123456789abcdef","phase":"load","seq":2,"kind":"window","at":"2026-11-29T19:03:01-06:00","end":"2026-11-29T19:03:16-06:00","elapsed_ms":15000,"series":"gateway-icmp","status":"ok","truncated":false}
-{"v":1,"run":"0123456789abcdef0123456789abcdef","phase":"load","seq":3,"kind":"probe","at":"2026-11-29T19:03:02-06:00","role":"remote","family":4,"segment":1,"deadline_ms":1000,"outcome":"reply","rtt_ms":94}
-{"v":1,"run":"0123456789abcdef0123456789abcdef","phase":"load","seq":4,"kind":"event","at":"2026-11-29T19:03:03-06:00","event":"symptom-start"}
-{"v":1,"run":"0123456789abcdef0123456789abcdef","phase":"load","seq":5,"kind":"probe","at":"2026-11-29T19:03:04-06:00","role":"remote","family":4,"segment":1,"deadline_ms":1000,"outcome":"deadline","rtt_ms":null}
-{"v":1,"run":"0123456789abcdef0123456789abcdef","phase":"load","seq":6,"kind":"event","at":"2026-11-29T19:03:08-06:00","event":"symptom-end"}
-{"v":1,"run":"0123456789abcdef0123456789abcdef","phase":"load","seq":7,"kind":"probe","at":"2026-11-29T19:03:10-06:00","role":"remote","family":4,"segment":2,"deadline_ms":1000,"outcome":"unavailable","rtt_ms":null}
+{"v":2,"evidence":"synthetic","run":"0123456789abcdef0123456789abcdef","phase":"load","seq":1,"kind":"event","at":"2026-11-29T19:03:00-06:00","event":"workload-start"}
+{"v":2,"evidence":"synthetic","run":"0123456789abcdef0123456789abcdef","phase":"load","seq":2,"kind":"window","at":"2026-11-29T19:03:01-06:00","end":"2026-11-29T19:03:16-06:00","elapsed_ms":15000,"series":"gateway-icmp","status":"ok","truncated":false}
+{"v":2,"evidence":"synthetic","run":"0123456789abcdef0123456789abcdef","phase":"load","seq":3,"kind":"probe","at":"2026-11-29T19:03:02-06:00","role":"remote","family":4,"segment":1,"deadline_ms":1000,"outcome":"reply","rtt_ms":94}
+{"v":2,"evidence":"synthetic","run":"0123456789abcdef0123456789abcdef","phase":"load","seq":4,"kind":"event","at":"2026-11-29T19:03:03-06:00","event":"symptom-start"}
+{"v":2,"evidence":"synthetic","run":"0123456789abcdef0123456789abcdef","phase":"load","seq":5,"kind":"probe","at":"2026-11-29T19:03:04-06:00","role":"remote","family":4,"segment":1,"deadline_ms":1000,"outcome":"deadline","rtt_ms":null}
+{"v":2,"evidence":"synthetic","run":"0123456789abcdef0123456789abcdef","phase":"load","seq":6,"kind":"event","at":"2026-11-29T19:03:08-06:00","event":"symptom-end"}
+{"v":2,"evidence":"synthetic","run":"0123456789abcdef0123456789abcdef","phase":"load","seq":7,"kind":"probe","at":"2026-11-29T19:03:10-06:00","role":"remote","family":4,"segment":2,"deadline_ms":1000,"outcome":"unavailable","rtt_ms":null}

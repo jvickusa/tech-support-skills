@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate and summarize network-observation JSONL v1 offline."""
+"""Validate and summarize network-observation JSONL offline."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -15,6 +15,7 @@ MAX_BYTES = 2_000_000
 MAX_ROWS = 4_000
 MAX_LINE = 1_024
 PHASES = {"unknown", "idle", "load", "recovery"}
+EVIDENCE = {"synthetic", "collected", "user-provided"}
 WINDOWS = {
     "gateway-icmp", "remote-icmp", "system-dns", "tcp-443", "trace", "local-inspection"
 }
@@ -53,11 +54,14 @@ def number(value, low, high):
 
 
 def parse_row(row):
-    if not isinstance(row, dict) or type(row.get("v")) is not int or row["v"] != 1:
-        raise ValueError("expected a version 1 object")
+    if not isinstance(row, dict) or type(row.get("v")) is not int or row["v"] not in (1, 2):
+        raise ValueError("expected a supported version")
     kind = row.get("kind")
     label(kind, {"window", "probe", "event"})
     base = {"v", "run", "seq", "kind", "at", "phase"}
+    if row["v"] == 2:
+        base.add("evidence")
+        label(row.get("evidence"), EVIDENCE)
     if not isinstance(row.get("run"), str) or not re.fullmatch(r"[0-9a-f]{32}", row["run"]):
         raise ValueError("run must be a 32-character lowercase hex ID")
     if type(row.get("seq")) is not int or not 1 <= row["seq"] <= MAX_ROWS:
@@ -131,6 +135,7 @@ def summarize(rows):
     windows = Counter()
     flags = []
     previous = {}
+    evidence_counts = Counter(row.get("evidence", "unknown") for row in rows)
     for row in rows:
         if row["run"] in previous and row["seq"] < previous[row["run"]]:
             flags.append({"run": row["run"], "seq": row["seq"], "issue": "input_out_of_order"})
@@ -147,7 +152,8 @@ def summarize(rows):
             if wall_ms < 0 or abs(wall_ms - row["elapsed_ms"]) > 1000:
                 flags.append({"run": row["run"], "seq": row["seq"], "issue": "window_clock_mismatch"})
         elif row["kind"] == "probe":
-            key = tuple(row[field] for field in ("run", "role", "family", "segment", "phase", "deadline_ms"))
+            key = (*[row[field] for field in ("run", "role", "family", "segment", "phase", "deadline_ms")],
+                   row.get("evidence", "unknown"))
             groups[key].append(row)
     series = []
     for key, samples in sorted(groups.items()):
@@ -155,38 +161,45 @@ def summarize(rows):
         counts.update(Counter(row["outcome"] for row in samples))
         rtts = sorted(row["rtt_ms"] for row in samples if row["outcome"] == "reply")
         series.append({
-            **dict(zip(("run", "role", "family", "segment", "phase", "deadline_ms"), key)),
+            **dict(zip(("run", "role", "family", "segment", "phase", "deadline_ms", "evidence"), key)),
             "outcomes": counts, "rtt_count": len(rtts),
             "median_ms": median(rtts) if rtts else None,
             "p95_ms": rtts[math.ceil(.95 * len(rtts)) - 1] if len(rtts) >= 20 else None,
             "min_ms": rtts[0] if rtts else None, "max_ms": rtts[-1] if rtts else None,
         })
-    return {"v": 1, "rows": rows, "window_status_counts": dict(windows), "probe_series": series,
+    return {"v": 2, "rows": rows, "evidence_counts": dict(evidence_counts),
+            "window_status_counts": dict(windows), "probe_series": series,
             "timeline_flags": flags}
 
 
 def support_excerpt(result):
+    labels = {"synthetic": "SYNTHETIC (illustrative only)", "unknown": "UNKNOWN (legacy provenance)",
+              "collected": "Collected (declared)", "user-provided": "User-provided (declared)"}
     lines = [
+        "Evidence: " + "; ".join(f"{labels[key]} ({count})"
+                                for key, count in sorted(result["evidence_counts"].items())),
         "Review times before sharing. Command status describes execution. Include app symptoms and controls separately.",
     ]
     timeline = sorted((row for row in result["rows"] if row["kind"] != "probe"),
                       key=lambda row: row["seq"])
     if timeline:
         lines += ["", "### Observed windows and events (UTC)", "",
-                  "| When | Observation | Status |", "| --- | --- | --- |"]
+                  "| When | Observation | Status | Evidence |", "| --- | --- | --- | --- |"]
     for row in timeline:
+        evidence = labels[row.get("evidence", "unknown")]
         if row["kind"] == "window":
             suffix = ", output truncated" if row["truncated"] else ""
-            lines.append(f"| {row['at']} to {row['end']} | {row['series']} ({row['phase']}) | {row['status']}{suffix} |")
+            lines.append(f"| {row['at']} to {row['end']} | {row['series']} ({row['phase']}) | {row['status']}{suffix} | {evidence} |")
         else:
-            lines.append(f"| {row['at']} | {row['event']} ({row['phase']}) | Recorded marker |")
+            lines.append(f"| {row['at']} | {row['event']} ({row['phase']}) | Recorded marker | {evidence} |")
     if result["probe_series"]:
         lines += ["", "### ICMP echo observations", ""]
         for series in result["probe_series"]:
             counts = ", ".join(f"{status} {count}" for status, count in series["outcomes"].items() if count)
             summary = f"median {series['median_ms']} ms" if series["rtt_count"] else "RTT unavailable"
             lines.append(f"- {series['role']} IPv{series['family']}, segment {series['segment']}, "
-                         f"{series['phase']}, deadline {series['deadline_ms']} ms: {counts}. {summary}.")
+                         f"{series['phase']}, deadline {series['deadline_ms']} ms: {counts}. {summary}. "
+                         f"{labels[series['evidence']]}.")
     if result["timeline_flags"]:
         lines += ["", "Timestamp or order discrepancies are present. Verify incident timing against the original notes."]
     return "\n".join(lines)
