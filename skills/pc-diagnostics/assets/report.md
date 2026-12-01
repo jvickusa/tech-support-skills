@@ -1,4 +1,4 @@
-# Windows PC slowdown report
+# Windows PC diagnostic report
 
 PC alias and Windows build:
 
@@ -13,6 +13,8 @@ Onset, known recent changes, app state and power:
 | Settled baseline or normal comparable run | | | |
 | Slow run | | | |
 | Recovery | | | |
+
+For an incident, attach the completed [timeline worksheet](incident-worksheet.md). Include query bounds, coverage, and which rows may describe the same incident.
 
 ## Interpretation
 

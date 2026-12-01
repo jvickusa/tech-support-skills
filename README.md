@@ -92,7 +92,7 @@ cover the same ground for readers who have not chosen an agent yet.
 | [game-diagnostic](skills/game-diagnostic/SKILL.md) | Low FPS, stutter, input delay, rubber-banding, crashes and loading stalls; read-only evidence first |
 | [game-optimizer](skills/game-optimizer/SKILL.md) | One authorized, reversible, evidence-backed experiment at a time; matched benchmarks and rollback decisions |
 | [disk-cleanup](skills/disk-cleanup/SKILL.md) | Low storage on Windows, macOS and Linux, guided cleanup review, and same-volume free-space comparison |
-| [pc-diagnostics](skills/pc-diagnostics/SKILL.md) | Slow Windows 11 apps and desktops, matched Task Manager observations, and optional local PowerShell sampling |
+| [pc-diagnostics](skills/pc-diagnostics/SKILL.md) | Windows 11 slowdowns, startup timing, hangs, crashes and restart timelines with optional local PowerShell capture |
 
 Gaming skills support Windows, macOS and Linux, require no Python for guided use, and include their own
 workflow references and offline report templates. Optional capture tools are not installed automatically.
@@ -122,6 +122,7 @@ For manual cleanup steps, see the [Windows](https://whyismyinternetcrap.com/guid
 Invoke `$pc-diagnostics` in Codex or `/pc-diagnostics` in Claude Code. Use Task Manager alone or preview
 the optional [local sampler](skills/pc-diagnostics/references/collection.md). Use the
 [offline Markdown template](skills/pc-diagnostics/assets/report.md) for a reviewed summary.
+For a restart, crash or startup delay, use the [Windows incident workflow](skills/pc-diagnostics/references/incidents.md) and [timeline worksheet](skills/pc-diagnostics/assets/incident-worksheet.md).
 
 ## What internet-diagnostics covers
 
