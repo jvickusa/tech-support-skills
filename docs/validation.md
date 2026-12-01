@@ -139,3 +139,11 @@ The read-only checker now reports an explicit status (`inspection-completed`, `n
 The real run on this machine still reports no released-skill folder in the documented locations and counts unrelated installed skills without reading them.
 
 Not established: no native installation for any agent, no discovery or permission enforcement, no macOS or Linux link fixtures in this run, and no test of a path that changes between the inspection and the agent reading it. The checker remains a file inspection, not package validation.
+
+## Install checker review corrections, December 1, 2026
+
+The checker now classifies a link before testing whether an entry is a directory, so valid and broken directory links are reported instead of being skipped silently. It checks every path component below the supplied folder or home before inspecting a discovery root, and refuses a linked nested folder when looking for a nested `SKILL.md`. Linked and broken licence files are classified like the other required entries. Incomplete copies participate in same-agent scope conflicts; conflicts are grouped by agent and skill independently of cross-agent reuse; and a linked, unreadable or not-a-directory location produces an `incomplete` status without reinstall advice instead of `none-found`. Text and JSON use the same status and the same count of folders needing attention.
+
+Windows Python 3.14 ran 81 tests with 11 platform skips; the 31 install-checker cases include the new fixtures. WSL Linux Python 3.14 ran the same 81 tests with 3 skips, including the symlink fixtures that Windows junctions cannot exercise: a linked parent folder, a linked skill directory, a linked nested folder, a linked licence, a broken licence link, an incomplete duplicate, and two Codex copies with one Claude Code copy. Five Node TURN tests passed. The real check on this machine still reports `none-found` with 197 unrelated folders counted and unread.
+
+Not established locally: a macOS run of the link fixtures, Python 3.10, or a path that changes between inspection and use. The GitHub Actions matrix is the authority for macOS and 3.10. The checker remains a bounded file inspection, not package validation, a complete discovery engine or a security boundary.
