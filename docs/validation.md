@@ -113,3 +113,11 @@ The browser and Python share equivalent golden cases for unit conversion, half-b
 The Windows reference covers AppData ownership, allocation versus volume counters, after-action retention, Windows Update and OneDrive. The app reference covers configured manager caches, Docker endpoint and builder ownership, and WSL guest versus host readings. The report reference adds a decimal-GB illustrative worksheet matched to the website example. The existing approval and offline report contracts apply.
 
 Windows Python 3.14 ran 47 tests with 8 platform-specific skips. Five Node TURN tests and upstream `skills-ref validate` passed. The Linux ext4 inventory and comparison code and fixtures are untouched. The running WSL environment lacked Python for the native ext4 fixture run. The extension is reference-based. A native Windows scanner, live Docker and WSL reclamation, cloud/update cleanup effects and native cross-platform manager checks need their own validation. Neither generic disk compaction nor automatic container or volume deletion is part of this package.
+
+## Onboarding, installation and permission contract, December 1, 2026
+
+This candidate adds the shared [before your first check](onboarding.md) contract, discovery and maintenance instructions for four documented agents, and the read-only install checker `scripts/check-install.py`. The five `SKILL.md` files gained the same short pre-flight section so an installed skill carries the contract without depending on the repository docs.
+
+The checker has deterministic fixtures only: complete and personal installs, missing `SKILL.md`, missing licence, nested copies, name mismatch, duplicate copies across scopes, an unreleased skill name, a JSON shape check, a path outside the documented roots that must not be read, and invalid arguments. No assertion here establishes real agent discovery, module loading or permission behaviour.
+
+Not performed: a graphical Codex installation, Claude Code desktop, OpenCode v2 or Gemini CLI activation; any model call; any provider data-handling verification; any denial or cancellation test against a real agent. The site guides that describe those journeys are reference-based and say so in their frontmatter.

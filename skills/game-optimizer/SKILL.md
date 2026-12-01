@@ -6,6 +6,10 @@ license: MIT
 
 # Game optimizer
 
+## Before you start
+
+Confirm this is the computer with the problem and that its owner agreed to the experiment. Say whether this session's output can reach a hosted model; a local agent does not mean local inference. Establish or import a baseline before proposing anything, ask before each change even when a plan is already approved in outline, and treat game settings, system settings, installs and report files as separate approvals. Record the prior value and rollback before acting. If a measurement cannot be taken, report it as unavailable rather than a zero or an estimate. Stop if the change would need anti-cheat bypass, elevation, security disabling or a rollback you cannot verify.
+
 Optimize toward the user's objective: frame pacing, FPS, latency, quality, heat or battery life. Establish evidence before changes; do not manufacture a list of tweaks.
 
 ## Workflow

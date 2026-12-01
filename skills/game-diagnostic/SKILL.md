@@ -6,6 +6,10 @@ license: MIT
 
 # Game diagnostic
 
+## Before you start
+
+Confirm this is the computer with the problem — the player's own session, not the agent's host — and that its owner agreed to the checks. Say which steps run on the affected PC and whether this session's output can reach a hosted model; a local agent does not mean local inference. Run one read-only check at a time and ask before each one. Treat capture tools, overlays, game settings, installs and report files as separate approvals. If a metric cannot be captured, report it as unavailable rather than zero. Stop if the task needs anti-cheat bypass, hardware repair or consent you do not have.
+
 Find the smallest test that distinguishes likely causes. Begin read-only; diagnose the user's gaming machine, not the agent's host when supporting remotely.
 
 ## Boundaries

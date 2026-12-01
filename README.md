@@ -7,6 +7,20 @@ checks, compare evidence and ask the agent for an offline report.
 See a [fictional diagnostics report](skills/internet-diagnostics/assets/report-example.md) or
 [browse the Skills.sh listing](https://skills.sh/jvickusa/tech-support-skills).
 
+## Pick your problem
+
+| What is happening | Skill | Manual route, if you would rather not use an agent |
+| --- | --- | --- |
+| Websites, calls or streams stall while a speed test looks fine | [internet-diagnostics](skills/internet-diagnostics/SKILL.md) | [Connection checks](https://whyismyinternetcrap.com/guides/connection-checks) |
+| The whole Windows PC feels slow, even with quiet Task Manager graphs | [pc-diagnostics](skills/pc-diagnostics/SKILL.md) | [Slow Windows PC](https://whyismyinternetcrap.com/guides/slow-windows-pc) |
+| A drive is full, or an update will not fit | [disk-cleanup](skills/disk-cleanup/SKILL.md) | [Free disk space](https://whyismyinternetcrap.com/guides/free-disk-space-windows) |
+| A game stutters, runs slowly, lags or crashes | [game-diagnostic](skills/game-diagnostic/SKILL.md) | [Frame pacing at high FPS](https://whyismyinternetcrap.com/guides/game-stutter-high-fps) |
+| You have a baseline and want to test one change | [game-optimizer](skills/game-optimizer/SKILL.md) | [Capture a benchmark](https://whyismyinternetcrap.com/guides/capture-gaming-benchmark) |
+
+Already have an agent? Install one skill below and confirm the agent can see it.
+No agent, or a PC that will not start? Use the manual route; every link above works without an installation.
+Read [Before your first check](docs/onboarding.md) for the contract shared by all five skills.
+
 ## Installation
 
 With [Node.js](https://nodejs.org/) (including npm/npx) and [Git](https://git-scm.com/) installed, run:
@@ -60,6 +74,15 @@ based on your investigation. The HTML report matches the site's visual style and
 in a browser, without Python, Node.js or a server. Use the browser's Print / Save as PDF if needed.
 See [fictional Markdown preview](skills/internet-diagnostics/assets/report-example.md) or download and open
 the [standalone HTML preview](skills/internet-diagnostics/assets/report-example.html).
+
+## Before the first check
+
+Every skill follows the same contract, explained in [Before your first check](docs/onboarding.md):
+confirm the affected computer, say whether output can reach a hosted model, run one read-only check at a
+time, ask before each one, treat a report file or a settings change as a separate approval, and report
+unavailable readings as unavailable. A skill shapes instructions; it is not a sandbox, a model or a
+replacement for your own judgment. The website's [AI-assisted support guides](https://whyismyinternetcrap.com/pc-help)
+cover the same ground for readers who have not chosen an agent yet.
 
 ## Available skills
 

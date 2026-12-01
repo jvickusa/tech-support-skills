@@ -7,6 +7,10 @@ compatibility: Windows 11. Optional collector uses built-in Windows PowerShell 5
 
 # PC diagnostics
 
+## Before you start
+
+Confirm this is the computer with the problem and that its owner agreed to the checks. Say which steps run on the affected PC and whether this session's output can reach a hosted model; a local agent does not mean local inference. Run one read-only check at a time, including the optional sampler, and ask before each one. Treat a report file, a settings change, an install and an elevation as separate approvals. Report missing counters, denied access and quiet graphs as unknown rather than zero. Stop for failing-drive signs, thermal warnings, suspected compromise or a managed device's policy.
+
 1. Confirm the affected PC, Windows version, one slow task, and when it occurs. Ask whether a local app is also slow. Use [Windows checks](references/windows.md) for the first observation. If this is a work or school PC, follow its support policy. Stop routine tests for failing-drive signs, unreadable files, thermal warnings, swelling, or suspected compromise. Preserve data and refer to appropriate support.
 2. Observe a settled baseline, the task during the slowdown, and recovery where possible. Record task duration, power source and what changed. Use the built-in UI by default. Load [collection](references/collection.md) only when a timed resource capture will help and the shell is on the affected PC. Show scope, sample count, time, data and output, then obtain consent before running it. Never elevate, install software, provision remote access, bypass execution policy or collect from the agent's host in place of the affected PC.
 3. Use [interpretation](references/interpretation.md) for the observed resource or for quiet graphs. Rank plausible explanations by time-aligned evidence, list an alternative, and choose a check that distinguishes them. Missing readings stay unknown. If symptoms are confined to games, the network, or an explicit low-space error, use game-diagnostic, internet-diagnostics, or disk-cleanup when installed. Otherwise start with the corresponding manual check in the Windows reference.
