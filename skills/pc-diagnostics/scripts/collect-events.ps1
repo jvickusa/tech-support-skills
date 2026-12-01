@@ -5,9 +5,13 @@ param(
     [Parameter(Mandatory)][string]$End,
     [ValidateSet('Startup', 'Restart', 'App', 'General')][string]$Profile = 'General',
     [switch]$Preview,
-    [switch]$CollectWorker
+    [Parameter(DontShow)][switch]$CollectWorker
 )
 
+# Prevent accidental use of the child protocol outside the bounded parent capture.
+if ($CollectWorker -and $env:PC_DIAGNOSTICS_EVENT_CHILD -ne '1') {
+    throw 'CollectWorker is internal. Run the public collector without this switch.'
+}
 $ErrorActionPreference = 'Stop'
 $WarningPreference = 'SilentlyContinue'
 . (Join-Path $PSScriptRoot 'events.ps1')
@@ -43,6 +47,7 @@ if (-not $CollectWorker) {
     $process.Arguments = '-NoLogo -NoProfile -NonInteractive -File "{0}" -Start "{1}" -End "{2}" -Profile "{3}" -CollectWorker' -f
         $PSCommandPath, $Start, $End, $Profile
     $process.UseShellExecute = $false
+    $process.EnvironmentVariables['PC_DIAGNOSTICS_EVENT_CHILD'] = '1'
     $process.RedirectStandardOutput = $true
     $process.RedirectStandardError = $true
     $process.CreateNoWindow = $true

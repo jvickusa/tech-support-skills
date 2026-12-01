@@ -25,6 +25,7 @@ foreach ($invalid in '2026-11-01T01:10:00', '2026-02-29T01:10:00Z', '2026-11-01T
     Assert-Rejected { ConvertTo-IncidentTime $invalid } "Timestamp $invalid"
 }
 $collector = Join-Path $scripts 'collect-events.ps1'
+Assert-Rejected { & $collector -Start '2026-11-01T01:10:00Z' -End '2026-11-01T01:11:00Z' -CollectWorker -Preview } 'Internal worker mode'
 Assert-Rejected { & $collector -Start '2026-11-01T01:10:00Z' -End '2026-11-02T01:10:01Z' -Preview } 'Max duration'
 Assert-Rejected { & $collector -Start '2026-11-01T01:10:00Z' -End '2026-11-01T01:10:00Z' -Preview } 'Empty window'
 $preview = & $collector -Start '2026-11-01T01:10:00Z' -End '2026-11-02T01:10:00Z' -Profile App -Preview |
