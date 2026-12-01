@@ -459,8 +459,13 @@ if ($Section -eq 'thermal') {
         $zoneIndex++
     }
 
+    $simulatedLines = @()
+    if ($Simulate -and $simulated.PSObject.Properties['gpuLines']) {
+        $simulatedLines = @($simulated.gpuLines)
+        [void]$notes.Add('GPU rows were replayed from the simulation file through the same parsing path. No executable was run and no driver was queried.')
+    }
     $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
-    if ($null -eq $smi) {
+    if ($simulatedLines.Count -eq 0 -and $null -eq $smi) {
         New-Observation -Id 'gpu-nvidia' -Device 'system' -Sensor 'NVIDIA GPU telemetry' -Kind 'availability' `
             -Unit 'state' -Value $null -Availability 'unsupported' -Source 'nvidia-smi' `
             -Note 'nvidia-smi is not installed. No GPU temperature is claimed.'
@@ -469,16 +474,19 @@ if ($Section -eq 'thermal') {
             -Unit 'state' -Value $null -Availability 'error' -Source 'nvidia-smi' `
             -Note 'The section budget was spent before the GPU query, so no GPU reading was taken.'
     } else {
-        $remaining = [math]::Max(1000, $sectionBudgetMilliseconds - $clock.ElapsedMilliseconds)
-        $capture = Invoke-BoundedCommand -Executable $smi.Source -TimeoutMilliseconds ([int]$remaining) -Arguments @(
-            '--query-gpu=timestamp,index,name,driver_version,temperature.gpu,temperature.memory,utilization.gpu,clocks.current.graphics,power.draw,power.limit',
-            '--format=csv,noheader,nounits'
-        )
-        if (-not $capture.completed) {
+        $capture = $null
+        if ($simulatedLines.Count -eq 0) {
+            $remaining = [math]::Max(1000, $sectionBudgetMilliseconds - $clock.ElapsedMilliseconds)
+            $capture = Invoke-BoundedCommand -Executable $smi.Source -TimeoutMilliseconds ([int]$remaining) -Arguments @(
+                '--query-gpu=timestamp,index,name,driver_version,temperature.gpu,temperature.memory,utilization.gpu,clocks.current.graphics,power.draw,power.limit',
+                '--format=csv,noheader,nounits'
+            )
+        }
+        if ($null -ne $capture -and -not $capture.completed) {
             New-Observation -Id 'gpu-nvidia-timeout' -Device 'system' -Sensor 'NVIDIA GPU telemetry' -Kind 'availability' `
                 -Unit 'state' -Value $null -Availability 'error' -Source 'nvidia-smi' `
                 -Note 'The query did not complete within the bound and was stopped.'
-        } elseif ($capture.exitCode -ne 0) {
+        } elseif ($null -ne $capture -and $capture.exitCode -ne 0) {
             New-Observation -Id 'gpu-nvidia-error' -Device 'system' -Sensor 'NVIDIA GPU telemetry' -Kind 'availability' `
                 -Unit 'state' -Value $null -Availability 'error' -Source 'nvidia-smi' `
                 -Note 'nvidia-smi returned a non-zero exit status, so no field from it is treated as a reading.'
@@ -495,11 +503,8 @@ if ($Section -eq 'thermal') {
                 @('powerDraw', 'power', 'W'),
                 @('powerLimit', 'power_limit', 'W')
             )
-            $lines = @()
-            if ($Simulate -and $simulated.PSObject.Properties['gpuLines']) {
-                $lines = @($simulated.gpuLines)
-            } else {
-                $lines = @($capture.stdout -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+            $lines = if ($simulatedLines.Count -gt 0) { $simulatedLines } else {
+                @($capture.stdout -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
             }
             $seenGpu = 0
             foreach ($line in $lines) {

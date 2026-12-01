@@ -181,10 +181,20 @@ if ($null -ne $liveStorage) {
 $python = Get-Command python -ErrorAction SilentlyContinue
 if ($null -ne $python) {
     $normalizedRaw = (& powershell.exe -NoLogo -NoProfile -NonInteractive -File $script -Section Battery -Simulate $simulation 2>$null | Out-String)
+    Assert-True (-not [string]::IsNullOrWhiteSpace($normalizedRaw)) 'the simulated battery section produced no output to normalize'
+
+    # Hand the document over as a file rather than through a pipe: pipeline encoding
+    # and empty-input failures differ between shells and are not what this checks.
+    $documentPath = Join-Path ([IO.Path]::GetTempPath()) ('hardware-evidence-' + [guid]::NewGuid().ToString('n') + '.json')
     $normalized = $null
     try {
-        $normalized = ($normalizedRaw | & $python.Source $normalizer normalize --format json) | ConvertFrom-Json
-    } catch { }
+        [IO.File]::WriteAllText($documentPath, $normalizedRaw, (New-Object System.Text.UTF8Encoding($false)))
+        $normalized = (& $python.Source $normalizer normalize --input $documentPath --format json) | Out-String | ConvertFrom-Json
+    } catch {
+        Assert-True $false "the normalizer raised: $($_.Exception.Message)"
+    } finally {
+        Remove-Item -LiteralPath $documentPath -ErrorAction SilentlyContinue
+    }
     Assert-True ($null -ne $normalized) 'simulated battery output did not normalize'
     if ($null -ne $normalized) {
         Assert-True ($normalized.kind -eq 'hardware-evidence') 'normalized kind'
@@ -199,6 +209,12 @@ if ($null -ne $python) {
 }
 
 if ($failures.Count -gt 0) {
+    # A failure on a machine with different hardware needs the actual output to diagnose.
+    foreach ($document in @($thermal, $battery, $selected, $inventory)) {
+        if ($null -ne $document) {
+            Write-Output ("DIAGNOSTIC " + $document.section + " " + ($document | ConvertTo-Json -Depth 6 -Compress))
+        }
+    }
     $failures | ForEach-Object { Write-Error $_ }
     exit 1
 }
