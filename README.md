@@ -33,7 +33,8 @@ The [Skills CLI](https://github.com/vercel-labs/skills) discovers all five skill
 for your selected agent. Follow any selection and confirmation prompts. Supported agents include Codex
 and Claude Code. By default, installation is scoped to the current project folder.
 
-Add `--list` to preview available skills without installing. Review the skill and its bundled scripts
+Add `--list` to list the available skills without writing one into an agent folder. `npx` still downloads
+and runs the installer package, so the download itself is not passive. Review the skill and its bundled scripts
 before granting an agent shell access. The CLI supports opting out of its aggregate install telemetry
 with `DISABLE_TELEMETRY=1`. See the [Skills CLI documentation](https://www.skills.sh/docs/cli).
 

@@ -147,3 +147,13 @@ The checker now classifies a link before testing whether an entry is a directory
 Windows Python 3.14 ran 81 tests with 11 platform skips; the 31 install-checker cases include the new fixtures. WSL Linux Python 3.14 ran the same 81 tests with 3 skips, including the symlink fixtures that Windows junctions cannot exercise: a linked parent folder, a linked skill directory, a linked nested folder, a linked licence, a broken licence link, an incomplete duplicate, and two Codex copies with one Claude Code copy. Five Node TURN tests passed. The real check on this machine still reports `none-found` with 197 unrelated folders counted and unread.
 
 Not established locally: a macOS run of the link fixtures, Python 3.10, or a path that changes between inspection and use. The GitHub Actions matrix is the authority for macOS and 3.10. The checker remains a bounded file inspection, not package validation, a complete discovery engine or a security boundary.
+
+## Install checker coverage status, December 1, 2026
+
+The summary now reports coverage separately from the finding status. `coverage` is `complete` when every documented location was inspected and `partial` when any documented location was linked, not a directory or unreadable; the JSON adds `uninspected_roots` with those paths. A skill found in one scope therefore produces `inspection-completed` with `coverage: partial`, and the text output states how many of the documented locations were not inspected before listing them. Absent locations remain inspected results and do not reduce coverage. The individual root states, exit codes, finding counts and best-effort limits are unchanged.
+
+The public installation README now states that `--list` writes no skill but `npx` still downloads and runs the installer package, matching the guide correction made on the website.
+
+Windows Python 3.14 ran 82 tests with 11 platform skips; WSL Linux Python 3.14 ran the same 82 tests with 3 skips, including the connected symlink fixtures. The 32 install-checker cases include a linked root beside a found installation asserting `inspection-completed`, `coverage: partial` and the exact `uninspected_roots` entry. Five Node TURN tests passed. The real check on this machine reports `none-found` with `coverage: complete`, 207 unrelated folders counted and unread.
+
+Not established locally: a macOS run of the link fixtures, Python 3.10, or a path that changes between inspection and use. The GitHub Actions matrix remains the authority for macOS and 3.10. Coverage describes the documented locations only; it is not discovery across the drive.

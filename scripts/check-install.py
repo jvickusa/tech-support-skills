@@ -38,6 +38,7 @@ SKILLS = (
     "game-optimizer",
 )
 LICENSE_NAMES = ("LICENSE", "LICENSE.md", "LICENSE.txt")
+UNINSPECTED_STATES = ("linked", "not-a-directory", "unreadable")
 NAME_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DESCRIPTION_LIMIT = 1024
 NAME_LIMIT = 64
@@ -322,6 +323,8 @@ def main(argv=None):
     needing_attention = [item for item in installed if item["findings"]]
     problems = len(needing_attention)
     checked = [root for root in roots if root["state"] == "checked"]
+    uninspected = [root["root"] for root in roots if root["state"] in UNINSPECTED_STATES]
+    coverage = "partial" if uninspected else "complete"
     if installed:
         status = "inspection-completed"
     elif not checked:
@@ -338,6 +341,8 @@ def main(argv=None):
 
     summary = {
         "status": status,
+        "coverage": coverage,
+        "uninspected_roots": uninspected,
         "checked_roots": [root["root"] for root in roots],
         "root_states": roots,
         "known_skills": list(SKILLS),
@@ -360,6 +365,11 @@ def main(argv=None):
         print(json.dumps(summary, indent=2))
     else:
         print(f"Inspection status: {status}")
+        if coverage == "partial":
+            print(f"Coverage: partial. {len(uninspected)} of {len(roots)} documented location(s) were not "
+                  "inspected, so a skill missing there is not confirmed absent.")
+        else:
+            print("Coverage: complete for the documented locations listed below.")
         print("Checked these documented locations only:")
         for root in roots:
             detail = "" if root["state"] == "checked" else f" ({root['state']})"

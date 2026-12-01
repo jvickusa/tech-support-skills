@@ -247,6 +247,8 @@ class InstallCheck(unittest.TestCase):
         code, payload = self.payload()
         self.assertEqual(code, 0)
         self.assertEqual(payload["status"], "inspection-completed")
+        self.assertEqual(payload["coverage"], "complete")
+        self.assertEqual(payload["uninspected_roots"], [])
         self.assertFalse(payload["none_found"])
         self.assertEqual(payload["problems"], 0)
         self.assertEqual(payload["installed"][0]["skill"], SKILL)
@@ -356,6 +358,22 @@ class InstallCheck(unittest.TestCase):
         self.assertIn(f"Inspection status: {payload['status']}", text)
         self.assertEqual(payload["problems"], 1)
         self.assertIn("1 released-skill folder(s) need attention, 0 have no reported problem", text)
+
+    def test_partial_coverage_is_reported_when_a_skill_is_found_elsewhere(self):
+        make_skill(self.folder / ".agents" / "skills")
+        root = self.home / ".claude" / "skills"
+        target = self.outside / "claude-skills"
+        target.mkdir(parents=True)
+        make_link(target, root)
+        code, payload = self.payload()
+        self.assertEqual(code, 0)
+        self.assertEqual(payload["status"], "inspection-completed")
+        self.assertEqual(payload["coverage"], "partial")
+        self.assertEqual(payload["uninspected_roots"], [str(root)])
+        _, text = self.run_check()
+        self.assertIn("Inspection status: inspection-completed", text)
+        self.assertIn("Coverage: partial. 1 of", text)
+        self.assertIn("not confirmed absent", text)
 
     def test_invalid_paths_exit_with_usage_error(self):
         with self.assertRaises(SystemExit) as raised:
