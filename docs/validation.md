@@ -211,10 +211,13 @@ No benchmark, self-test, filesystem repair, format, firmware update or SMART res
 
 ### Batch 6 corrections, final candidate
 
-Independent review of the first revision required corrections rather than new scope. Final
-revisions for owner review: `tech-support-skills` branch `freebuff/hardware-health-capabilities`
-and `crap-internet` branch `freebuff/hardware-health-initiatives`; both pull requests record the
-exact commit ids.
+Independent review of the first revision required corrections rather than new scope. Functional
+revisions for owner review are `5b0c788` in `tech-support-skills` and `493336b` in
+`crap-internet`; later commits here only update this record. The hardware fixture now launches
+about twenty bounded child collectors and one deliberate deadline stop, so its runner budget moved
+from the shell-startup limit to a 150-second hang guard; the deadline proof itself is unchanged.
+All six matrix jobs pass on `c934f28`, which differs from the functional revision only in that
+fixture budget.
 
 The collector deadline is now enforced by the parent, which terminates its own worker and keeps
 the rows already emitted. The blocked-worker regression copies the collector, makes the worker
