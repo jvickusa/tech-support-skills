@@ -1,15 +1,16 @@
 {
-  "version": 2,
+  "version": 3,
   "contract": {
     "rounding": "round half away from zero at the stated places, so -4.605 becomes -4.61 and 4.605 becomes 4.61",
+    "roundingImplementation": "scale, settle binary noise below nine decimals, then round the magnitude; both implementations run these same steps on the same double",
     "retainedPercent": "round(fullChargeWh / designWh * 100, 1)",
     "capacityLostWh": "round(designWh - fullChargeWh, 2)",
     "estimatedRuntimeMinutes": "round(capacityWh / drawW * 60, 0)",
     "changePoints": "round(laterPercent - earlierPercent, 1)",
     "changeWh": "round(laterFullChargeWh - earlierFullChargeWh, 2)",
-    "comparability": "a delta is produced only when both readings carry a design figure and the two agree"
+    "comparability": "a delta is produced only when the caller confirms both readings came from the same battery and the two design figures agree"
   },
-  "note": "Shared by the site calculator test and the pc-diagnostics Python test so both implementations agree on signed rounding.",
+  "note": "Shared by the site calculator test and the pc-diagnostics Python test so both implementations agree on signed rounding, on ties produced by a calculation, and on when a comparison is allowed.",
   "rounding": [
     { "value": 73.65, "places": 1, "expected": 73.7 },
     { "value": 73.64, "places": 1, "expected": 73.6 },
@@ -24,6 +25,26 @@
     { "value": 0, "places": 1, "expected": 0 },
     { "value": -0.4, "places": 0, "expected": 0 }
   ],
+  "calculated": {
+    "retained": [
+      { "designWh": 100, "fullChargeWh": 73.65, "expected": 73.7 },
+      { "designWh": 1000, "fullChargeWh": 736.4999, "expected": 73.6 },
+      { "designWh": 61.3, "fullChargeWh": 45.2, "expected": 73.7 },
+      { "designWh": 1000000, "fullChargeWh": 1, "expected": 0 },
+      { "designWh": 200, "fullChargeWh": 1, "expected": 0.5 }
+    ],
+    "capacityLost": [
+      { "designWh": 100, "fullChargeWh": 100.005, "expected": -0.01 },
+      { "designWh": 100, "fullChargeWh": 83.995, "expected": 16.01 },
+      { "designWh": 61.3, "fullChargeWh": 45.65, "expected": 15.65 },
+      { "designWh": 50, "fullChargeWh": 49.999999, "expected": 0 }
+    ],
+    "runtime": [
+      { "capacityWh": 3, "drawW": 8, "expected": 23 },
+      { "capacityWh": 61.3, "drawW": 9.5, "expected": 387 },
+      { "capacityWh": 1, "drawW": 1000, "expected": 0 }
+    ]
+  },
   "retained": [
     { "designWh": 60, "fullChargeWh": 57, "retainedPercent": 95.0 },
     { "designWh": 61.3, "fullChargeWh": 45.2, "retainedPercent": 73.7 },
@@ -51,6 +72,7 @@
   "comparisons": [
     {
       "name": "ordinary loss",
+      "confirmed": true,
       "earlier": { "designWh": 61.3, "fullChargeWh": 49.8 },
       "later": { "designWh": 61.3, "fullChargeWh": 45.2 },
       "comparable": true,
@@ -61,6 +83,7 @@
     },
     {
       "name": "exact tie on both figures",
+      "confirmed": true,
       "earlier": { "designWh": 100, "fullChargeWh": 73.7 },
       "later": { "designWh": 100, "fullChargeWh": 73.7 },
       "comparable": true,
@@ -71,6 +94,7 @@
     },
     {
       "name": "floating point boundary",
+      "confirmed": true,
       "earlier": { "designWh": 99.9, "fullChargeWh": 73.65 },
       "later": { "designWh": 99.9, "fullChargeWh": 73.6 },
       "comparable": true,
@@ -80,7 +104,19 @@
       "changeWh": -0.05
     },
     {
+      "name": "small energy change with an equal retained share",
+      "confirmed": true,
+      "earlier": { "designWh": 100, "fullChargeWh": 50 },
+      "later": { "designWh": 100, "fullChargeWh": 49.995 },
+      "comparable": true,
+      "earlierPercent": 50.0,
+      "laterPercent": 50.0,
+      "changePoints": 0,
+      "changeWh": -0.01
+    },
+    {
       "name": "changed design figure",
+      "confirmed": true,
       "earlier": { "designWh": 60, "fullChargeWh": 49.8 },
       "later": { "designWh": 61.3, "fullChargeWh": 45.2 },
       "comparable": false,
@@ -89,7 +125,28 @@
       "laterPercent": 73.7
     },
     {
+      "name": "matching design without same-battery confirmation",
+      "confirmed": false,
+      "earlier": { "designWh": 61.3, "fullChargeWh": 49.8 },
+      "later": { "designWh": 61.3, "fullChargeWh": 45.2 },
+      "comparable": false,
+      "reason": "not-confirmed",
+      "earlierPercent": 81.2,
+      "laterPercent": 73.7
+    },
+    {
+      "name": "different design and no confirmation",
+      "confirmed": false,
+      "earlier": { "designWh": 60, "fullChargeWh": 49.8 },
+      "later": { "designWh": 61.3, "fullChargeWh": 45.2 },
+      "comparable": false,
+      "reason": "not-confirmed",
+      "earlierPercent": 83.0,
+      "laterPercent": 73.7
+    },
+    {
       "name": "retained capacity above one hundred percent",
+      "confirmed": true,
       "earlier": { "designWh": 60, "fullChargeWh": 64 },
       "later": { "designWh": 60, "fullChargeWh": 58 },
       "comparable": true,

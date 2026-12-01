@@ -10,6 +10,8 @@ Treat the drive as at risk, and stop ordinary diagnostics, when there is new mec
 
 On a stable, accessible drive: copy irreplaceable files to a different device first, then measure. "Read-only" describes intent, not zero risk: a device query can wake a sleeping disk, hang in a broken driver, or increment internal counters.
 
+Smoke, flame or a burning smell from the device or its enclosure is an emergency, not a data decision. Do not touch, unplug or move the machine: leave the room, call local emergency services and warn others in the building. Treat the drive as at risk only after that.
+
 ## Identity before counters
 
 Record the model, capacity, firmware if exposed, the bus (NVMe, SATA, USB), whether the device is internal or in an enclosure, and which volumes map to that physical disk. A drive letter is not a device. M.2 is a form factor, not a bus. A USB bridge may hide the drive's own health reporting entirely.
@@ -25,7 +27,7 @@ Get-PhysicalDisk -SerialNumber "<serial from the list>" | Get-StorageReliability
 
 The first query needs no elevation and reports what the storage provider knows. The second commonly requires an elevated session; on a standard-user session it returns an access-denied CIM error. That outcome is `permission_denied`, not zero and not healthy.
 
-Select the device by a property you can confirm, such as its serial number, and pass that single object to the counter query. `-SerialNumber`, `-FriendlyName` and `-Model` are the documented selection parameters. `Get-PhysicalDisk` has **no documented `-DeviceNumber` parameter**, so a command built on one depends on a provider accident rather than a supported interface.
+Select the device by a property you can confirm, such as its serial number, and pass that single object to the counter query. `-SerialNumber`, `-FriendlyName` and `-Model` are the documented selection parameters. A serial number and a friendly name supplied together must name one device, and a unique device is confirmed only from a complete inventory, never from a truncated one. `Get-PhysicalDisk` has **no documented `-DeviceNumber` parameter**, so a command built on one depends on a provider accident rather than a supported interface.
 
 Query one identified, authorised device. Do not loop detailed counters over every attached disk: a counter query can wake a sleeping disk or block behind a failing controller.
 
@@ -113,7 +115,7 @@ No default `chkdsk /r`, `fsck` repair, Disk Utility First Aid, `badblocks`, vend
 
 ## Optional local collection
 
-`scripts/collect-hardware.ps1 -Section Storage -Preview` lists the exact bounded queries, the time budget and the device caps. It lists device identity only; detailed counters are read only for the one device named with `-DiskSerialNumber` or `-DiskFriendlyName`, so an unqualified run reports the counters as `unavailable` with a note explaining the missing selection. Without elevation the counters come back `permission_denied`; with an approved elevated session it emits the counters it can read. It never runs a self-test, never writes to the device and never changes a setting.
+`scripts/collect-hardware.ps1 -Section Storage -Preview` lists the exact bounded queries, the time budget and the device caps. It lists device identity only; detailed counters are read only for the one device confirmed by `-DiskSerialNumber`, `-DiskFriendlyName`, or both together, so an unqualified run reports the counters as `unavailable` with a note explaining the missing selection. A truncated inventory or a conflicting pair of selection values reads no counters. Without elevation the counters come back `permission_denied`; with an approved elevated session it emits the counters it can read. It never runs a self-test, never writes to the device and never changes a setting.
 
 `scripts/hardware_evidence.py normalize` produces the normalized record and report. Keep serials and paths out of shared summaries.
 

@@ -91,6 +91,7 @@ class CapacityContractTests(unittest.TestCase):
                 result = evidence.compare_readings(
                     case["earlier"]["designWh"], case["earlier"]["fullChargeWh"],
                     case["later"]["designWh"], case["later"]["fullChargeWh"],
+                    same_battery=case.get("confirmed", False),
                 )
                 self.assertEqual(result["earlierRetainedPercent"], case["earlierPercent"])
                 self.assertEqual(result["laterRetainedPercent"], case["laterPercent"])
@@ -102,6 +103,36 @@ class CapacityContractTests(unittest.TestCase):
                     self.assertEqual(result["reason"], case["reason"])
                     self.assertNotIn("changeWh", result)
                     self.assertNotIn("changePoints", result)
+
+    def test_shared_golden_calculated_boundaries(self):
+        # Calculated values, not direct inputs: a tie that only appears after the
+        # arithmetic must resolve the same way in the site implementation.
+        golden = fixture("battery-capacity-golden.json")
+        for case in golden["calculated"]["retained"]:
+            with self.subTest(case=case):
+                self.assertEqual(
+                    evidence.retained_percent(case["designWh"], case["fullChargeWh"]),
+                    case["expected"],
+                )
+        for case in golden["calculated"]["capacityLost"]:
+            with self.subTest(case=case):
+                self.assertEqual(
+                    evidence.capacity_lost_wh(case["designWh"], case["fullChargeWh"]),
+                    case["expected"],
+                )
+        for case in golden["calculated"]["runtime"]:
+            with self.subTest(case=case):
+                self.assertEqual(
+                    evidence.estimated_runtime_minutes(case["capacityWh"], case["drawW"]),
+                    case["expected"],
+                )
+
+    def test_matching_design_is_not_same_battery(self):
+        unconfirmed = evidence.compare_readings(61.3, 49.8, 61.3, 45.2)
+        self.assertFalse(unconfirmed["comparable"])
+        self.assertEqual(unconfirmed["reason"], "not-confirmed")
+        self.assertNotIn("changeWh", unconfirmed)
+        self.assertNotIn("changePoints", unconfirmed)
 
     def test_invalid_golden_cases_return_none(self):
         golden = fixture("battery-capacity-golden.json")
@@ -280,6 +311,78 @@ class NormalizeTests(unittest.TestCase):
         with self.assertRaises(evidence.EvidenceError):
             evidence.normalize({**base, "observations": [{**first, "sensor": "s" * 500}]})
 
+    def test_conflicting_capacity_readings_are_not_derived(self):
+        document = fixture("hardware-battery-capacity.json")
+        design = [item for item in document["observations"] if item["sensor"] == "designCapacity"][0]
+        document["observations"].append(
+            {**design, "id": "battery-0-designCapacity-again", "value": 58000}
+        )
+        record = evidence.normalize(document)
+        self.assertEqual(record["derived"]["batteries"], [])
+        reasons = {item["device"]: item for item in record["derived"]["incomplete"]}
+        self.assertEqual(reasons["battery-0"]["reason"], "duplicate-capacity")
+        self.assertEqual(reasons["battery-0"]["sensors"], ["designCapacity"])
+        self.assertIn("conflicting designCapacity", evidence.render_markdown(record))
+
+    def test_collector_notes_and_coverage_survive_normalization(self):
+        document = fixture("hardware-storage.json")
+        document["notes"] = [
+            "Device enumeration stopped at the 16 device bound; additional disks were not listed.",
+            "  spaced   note  ",
+        ]
+        record = evidence.normalize(document)
+        self.assertEqual(
+            record["notes"][0],
+            "Device enumeration stopped at the 16 device bound; additional disks were not listed.",
+        )
+        self.assertEqual(record["notes"][1], "spaced note")
+        report = evidence.render_markdown(record)
+        self.assertIn("## Collector notes", report)
+        self.assertIn("16 device bound", report)
+        self.assertIn("some readings were not collected", report)
+
+    def test_serial_numbers_stay_local(self):
+        document = fixture("hardware-storage.json")
+        for index, serial in ((0, "S4EVNX0R123456"), (1, "OTHER-SERIAL-99")):
+            document["observations"].append({
+                "id": f"disk-{index}-serial", "device": f"disk-{index}", "sensor": "serial",
+                "kind": "identity", "unit": "state", "value": serial,
+                "availability": "observed", "source": "Get-PhysicalDisk",
+            })
+        record = evidence.normalize(document)
+        serials = [item for item in record["observations"] if item["sensor"] == "serial"]
+        self.assertEqual([item["value"] for item in serials], ["serial-1", "serial-2"])
+        self.assertTrue(all(item["redacted"] == "serial" for item in serials))
+        report = evidence.render_markdown(record)
+        self.assertNotIn("S4EVNX0R123456", report)
+        self.assertNotIn("OTHER-SERIAL-99", report)
+        self.assertIn("serial-1", report)
+
+    def test_markdown_link_and_image_syntax_stays_inert(self):
+        document = fixture("hardware-thermal-nvidia.json")
+        first = dict(document["observations"][0])
+        first["sensor"] = "[click](https://example.invalid)"
+        first["note"] = "![x](https://example.invalid/p.png)"
+        document["observations"][0] = first
+        report = evidence.render_markdown(evidence.normalize(document))
+        self.assertNotIn("[click](https://example.invalid)", report)
+        self.assertNotIn("![x](", report)
+        self.assertIn(r"\[click\]", report)
+
+    def test_nonfinite_and_boolean_values_are_rejected_for_any_unit(self):
+        base = fixture("hardware-storage.json")
+        first = base["observations"][0]
+        for unit in ("state", "percent", "mWh"):
+            with self.subTest(unit=unit):
+                with self.assertRaises(evidence.EvidenceError) as caught:
+                    evidence.normalize(
+                        {**base, "observations": [{**first, "unit": unit, "value": float("inf")}]}
+                    )
+                self.assertIn("non-finite", str(caught.exception))
+        with self.assertRaises(evidence.EvidenceError) as caught:
+            evidence.normalize({**base, "observations": [{**first, "unit": "state", "value": True}]})
+        self.assertIn("boolean", str(caught.exception))
+
     def test_long_untrusted_text_is_truncated_not_dropped(self):
         base = fixture("hardware-storage.json")
         first = dict(base["observations"][0])
@@ -324,13 +427,22 @@ class CommandLineTests(unittest.TestCase):
     def test_capacity_reports_signed_comparison(self):
         result = self.run_script(
             "capacity", "--design", "61.3", "--full", "45.2",
-            "--earlier-design", "61.3", "--earlier-full", "49.8", "--format", "json",
+            "--earlier-design", "61.3", "--earlier-full", "49.8",
+            "--same-battery", "--format", "json",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads(result.stdout)
         self.assertTrue(report["comparison"]["comparable"])
         self.assertEqual(report["comparison"]["changePoints"], -7.5)
         self.assertEqual(report["comparison"]["changeWh"], -4.6)
+
+    def test_capacity_needs_same_battery_confirmation(self):
+        result = self.run_script(
+            "capacity", "--design", "61.3", "--full", "45.2",
+            "--earlier-design", "61.3", "--earlier-full", "49.8",
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--same-battery", result.stderr)
 
     def test_capacity_needs_an_earlier_design_figure(self):
         result = self.run_script("capacity", "--design", "61.3", "--full", "45.2", "--earlier-full", "49.8")

@@ -7,19 +7,34 @@ param(
     [switch]$Preview,
     [string]$DiskSerialNumber,
     [string]$DiskFriendlyName,
-    [string]$Simulate
+    [string]$Simulate,
+    [Parameter(DontShow)]
+    [ValidateRange(100, 15000)]
+    [int]$SectionBudgetMilliseconds = 15000,
+    [Parameter(DontShow)]
+    [switch]$CollectWorker
 )
 
 $ErrorActionPreference = 'Stop'
+
+# The worker streams rows to the parent that owns the section deadline. It is
+# never the entry point, and the environment marker keeps it from being called
+# by hand or reached by accident.
+if ($CollectWorker -and $env:PC_DIAGNOSTICS_HARDWARE_CHILD -ne '1') {
+    throw 'CollectWorker is internal. Run the public collector without this switch.'
+}
+
 $schemaVersion = 1
 $kind = 'hardware'
-$collectorVersion = '2.0'
+$collectorVersion = '2.1'
 $Section = $Section.ToLowerInvariant()
 
-# Bounds. Every section is a snapshot inside these limits, never a monitor.
-$sectionBudgetMilliseconds = 15000
+# Bounds. Every section is a snapshot inside these limits, never a monitor. The
+# section budget is the overall deadline: the parent stops the worker when it
+# expires and keeps the rows the worker already emitted.
 $cimTimeoutSeconds = 5
 $maxObservations = 256
+$maxNotes = 12
 $maxDisks = 16
 $maxBatteries = 8
 $maxZones = 16
@@ -28,10 +43,10 @@ $maxTextLength = 120
 $maxNoteLength = 240
 $maxOutputBytes = 262144
 
-$storageSelection = 'Device identity is listed without a filter; detailed reliability counters are read only for the device named by -DiskSerialNumber or -DiskFriendlyName, because a detailed counter query can wake or block on an unresponsive disk. The provider DeviceId is not the Windows disk number.'
+$storageSelection = 'Detailed reliability counters are read only for one device confirmed by -DiskSerialNumber, -DiskFriendlyName, or both together. When both are given they must name the same device, and a unique device is confirmed only from a complete inventory. The provider DeviceId is not the Windows disk number.'
 $queries = @(switch ($Section) {
     'inventory' { @('Win32_VideoController (names, driver versions, status)') }
-    'storage' { @('Get-PhysicalDisk identity, bounded to 16 devices', 'Get-StorageReliabilityCounter for the selected device only') }
+    'storage' { @('Get-PhysicalDisk identity, bounded to 16 devices', 'Get-StorageReliabilityCounter for the one confirmed device only') }
     'battery' { @('Win32_Battery (charge, status, design and full charge capacity)') }
     'thermal' { @('root/wmi MSAcpi_ThermalZoneTemperature, bounded to 16 zones', 'nvidia-smi read-only query when installed') }
 })
@@ -45,7 +60,7 @@ if ($Preview) {
         queries = $queries
         selection = $(if ($Section -eq 'storage') { $storageSelection } else { $null })
         bounds = [ordered]@{
-            sectionBudgetMilliseconds = $sectionBudgetMilliseconds
+            sectionBudgetMilliseconds = $SectionBudgetMilliseconds
             cimTimeoutSeconds = $cimTimeoutSeconds
             maxObservations = $maxObservations
             maxDisks = $maxDisks
@@ -60,11 +75,28 @@ if ($Preview) {
 }
 if ([Environment]::OSVersion.Platform -ne 'Win32NT') { throw 'Run locally on the affected Windows PC.' }
 
+$simulated = $null
+if ($Simulate) {
+    if (-not (Test-Path -LiteralPath $Simulate)) { throw "Simulation file not found: $Simulate" }
+    $simulated = Get-Content -LiteralPath $Simulate -Raw | ConvertFrom-Json
+}
+
+# ------------------------------------------------------------------- helpers
+
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $observations = New-Object System.Collections.ArrayList
 $notes = New-Object System.Collections.ArrayList
 $script:truncated = $false
 $script:budgetReported = $false
+
+function ConvertTo-SafeJson {
+    # Keep the worker stream ASCII. An OEM name in one code page must not be
+    # corrupted between the worker and the parent.
+    param([object]$Value, [int]$Depth = 5)
+    $json = $Value | ConvertTo-Json -Depth $Depth -Compress
+    if ($null -eq $json) { return $null }
+    return [regex]::Replace($json, '[^\x20-\x7E]', { param($match) '\u' + ('{0:x4}' -f [int][char]$match.Value) })
+}
 
 function Get-BoundedText {
     param([object]$Value, [int]$Limit = $maxTextLength)
@@ -75,6 +107,16 @@ function Get-BoundedText {
     if ($text.Length -eq 0) { return $null }
     if ($text.Length -gt $Limit) { return $text.Substring(0, $Limit) }
     return $text
+}
+
+function Get-SimulatedSection {
+    # A missing key is not an empty machine. It means the fixture supplied no
+    # rows for that class, so nothing may be inferred from it.
+    param([string]$Name)
+    if ($null -eq $simulated) { return $null }
+    $property = $simulated.PSObject.Properties[$Name]
+    if ($null -eq $property -or $null -eq $property.Value) { return $null }
+    return ,@($property.Value)
 }
 
 function New-Observation {
@@ -105,15 +147,29 @@ function New-Observation {
     }
     if ($Note) { $observation['note'] = Get-BoundedText $Note $maxNoteLength }
     [void]$observations.Add($observation)
+    if ($CollectWorker) {
+        Write-Output (ConvertTo-SafeJson ([ordered]@{ type = 'observation'; observation = $observation }) 5)
+    }
+}
+
+function New-CollectorNote {
+    param([string]$Text)
+    $bounded = Get-BoundedText $Text $maxNoteLength
+    if (-not $bounded) { return }
+    if ($notes.Count -ge $maxNotes) { return }
+    [void]$notes.Add($bounded)
+    if ($CollectWorker) {
+        Write-Output (ConvertTo-SafeJson ([ordered]@{ type = 'note'; text = $bounded }) 3)
+    }
 }
 
 function Test-Budget {
-    if ($clock.ElapsedMilliseconds -lt $sectionBudgetMilliseconds) { return $true }
+    if ($clock.ElapsedMilliseconds -lt $SectionBudgetMilliseconds) { return $true }
     if (-not $script:budgetReported) {
         $script:budgetReported = $true
         New-Observation -Id 'section-budget' -Device 'system' -Sensor 'section budget' -Kind 'availability' `
             -Unit 'state' -Value $null -Availability 'error' -Source 'collect-hardware.ps1' `
-            -Note "The section stopped after $sectionBudgetMilliseconds ms. Later readings were not collected; earlier readings are preserved."
+            -Note "The section spent its $SectionBudgetMilliseconds ms budget. Later readings were not collected; earlier readings are preserved."
     }
     return $false
 }
@@ -173,16 +229,101 @@ function ConvertTo-InvariantNumber {
     return $null
 }
 
-$simulated = $null
-if ($Simulate) {
-    if (-not (Test-Path -LiteralPath $Simulate)) { throw "Simulation file not found: $Simulate" }
-    $simulated = Get-Content -LiteralPath $Simulate -Raw | ConvertFrom-Json
+# ------------------------------------------------------- parent capture path
+
+if (-not $CollectWorker) {
+    . (Join-Path $PSScriptRoot 'sampling.ps1')
+    $maxRows = $maxObservations + $maxNotes + 2
+    $executable = if ($PSVersionTable.PSEdition -eq 'Desktop') { 'powershell.exe' } else { 'pwsh.exe' }
+    $start = [Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = Join-Path $PSHOME $executable
+    $arguments = '-NoLogo -NoProfile -NonInteractive -File "{0}" -Section {1} -CollectWorker -SectionBudgetMilliseconds {2}' -f
+        $PSCommandPath, $Section, $SectionBudgetMilliseconds
+    if ($Simulate) { $arguments += ' -Simulate "{0}"' -f $Simulate }
+    if ($DiskSerialNumber) { $arguments += ' -DiskSerialNumber "{0}"' -f $DiskSerialNumber }
+    if ($DiskFriendlyName) { $arguments += ' -DiskFriendlyName "{0}"' -f $DiskFriendlyName }
+    $start.Arguments = $arguments
+    $start.EnvironmentVariables['PC_DIAGNOSTICS_HARDWARE_CHILD'] = '1'
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $start.CreateNoWindow = $true
+
+    # The parent owns the deadline. It reads rows as they arrive, stops the
+    # worker at the budget and keeps whatever the worker had already emitted.
+    $capture = Read-LocalCapture $start $SectionBudgetMilliseconds $maxRows
+    $rows = @($capture.rows)
+    $collected = @($rows | Where-Object { $_.type -eq 'observation' } | ForEach-Object { $_.observation })
+    $capturedNotes = @($rows | Where-Object { $_.type -eq 'note' } | ForEach-Object { [string]$_.text })
+    $summary = @($rows | Where-Object { $_.type -eq 'summary' })[-1]
+
+    $status = 'unavailable'
+    if ($null -ne $summary -and $summary.status) { $status = [string]$summary.status }
+    if ($capture.termination -eq 'timeout') { $status = 'timeout' }
+    elseif ($capture.termination -eq 'output-limit') { $status = 'partial' }
+    elseif ($capture.termination -ne 'completed' -and $collected.Count -eq 0) { $status = 'unavailable' }
+    elseif ($capture.termination -ne 'completed') { $status = 'partial' }
+
+    if ($capture.termination -eq 'timeout') {
+        $capturedNotes += "The worker was stopped at the $SectionBudgetMilliseconds ms section deadline. Rows above were emitted before it; later readings were not collected, and provider work the worker had already started is not claimed to be cancelled."
+    } elseif ($capture.termination -eq 'output-limit') {
+        $capturedNotes += 'The worker reached the output bound and was stopped. Rows above were emitted before it.'
+    } elseif ($capture.termination -ne 'completed') {
+        $capturedNotes += 'The worker did not complete. Any rows it produced before it stopped are preserved above.'
+    } elseif ($null -eq $summary) {
+        $capturedNotes += 'The worker exited without a summary row, so no later reading is claimed.'
+    }
+
+    $document = [ordered]@{
+        schemaVersion = $schemaVersion
+        kind = $kind
+        section = $Section
+        status = $status
+        evidenceSource = $(if ($Simulate) { 'synthetic' } else { 'collected' })
+        capturedAtUtc = [DateTime]::UtcNow.ToString('o')
+        windowsBuild = [Environment]::OSVersion.Version.Build
+        collectorVersion = $collectorVersion
+        elevated = (Get-IsElevated)
+        termination = $capture.termination
+        collectorWallMilliseconds = $capture.elapsedMilliseconds
+        observations = $collected
+        notes = @($capturedNotes)
+    } | ConvertTo-Json -Depth 8 -Compress
+
+    if ($document.Length -gt $maxOutputBytes) {
+        $document = [ordered]@{
+            schemaVersion = $schemaVersion
+            kind = $kind
+            section = $Section
+            status = 'partial'
+            evidenceSource = $(if ($Simulate) { 'synthetic' } else { 'collected' })
+            capturedAtUtc = [DateTime]::UtcNow.ToString('o')
+            windowsBuild = [Environment]::OSVersion.Version.Build
+            collectorVersion = $collectorVersion
+            elevated = (Get-IsElevated)
+            termination = $capture.termination
+            collectorWallMilliseconds = $capture.elapsedMilliseconds
+            observations = @($collected | Select-Object -First 16)
+            notes = @($capturedNotes) + 'Output was reduced to stay inside the maxOutputBytes bound.'
+        } | ConvertTo-Json -Depth 8 -Compress
+    }
+    $document
+    return
 }
+
+# ------------------------------------------------------------------ sections
 
 if ($Section -eq 'inventory') {
     $adapters = @()
     if ($Simulate) {
-        if ($simulated.PSObject.Properties['adapters']) { $adapters = @($simulated.adapters) }
+        $simulatedAdapters = Get-SimulatedSection 'adapters'
+        if ($null -eq $simulatedAdapters) {
+            New-Observation -Id 'adapter-simulation' -Device 'system' -Sensor 'video controller' -Kind 'error' `
+                -Unit 'state' -Value $null -Availability 'error' -Source 'Win32_VideoController' `
+                -Note 'The simulation file supplied no adapters entry, so no adapter was read and none is inferred.'
+        } else {
+            $adapters = $simulatedAdapters
+        }
     } else {
         $session = New-BoundedCimSession
         try {
@@ -210,38 +351,59 @@ if ($Section -eq 'inventory') {
             -Availability $(if ($adapter.DriverVersion) { 'observed' } else { 'unavailable' }) -Source 'Win32_VideoController'
         $index++
     }
-    if ($index -eq 0) {
+    if ($index -eq 0 -and $observations.Count -eq 0) {
         New-Observation -Id 'adapter-none' -Device 'system' -Sensor 'video controller' -Kind 'identity' `
             -Unit 'state' -Value $null -Availability 'unavailable' -Source 'Win32_VideoController'
     }
-    [void]$notes.Add('Adapter names and driver versions only. No temperatures or clocks are read by the inventory section.')
+    New-CollectorNote 'Adapter names and driver versions only. No temperatures or clocks are read by the inventory section.'
 }
 
 if ($Section -eq 'storage') {
     $disks = @()
+    $enumerationFailed = $false
+    $completeInventory = $true
     $session = $null
     if ($Simulate) {
-        if ($simulated.PSObject.Properties['disks']) { $disks = @($simulated.disks) }
+        $simulatedDisks = Get-SimulatedSection 'disks'
+        if ($null -eq $simulatedDisks) {
+            $enumerationFailed = $true
+            $completeInventory = $false
+            New-Observation -Id 'storage-simulation' -Device 'system' -Sensor 'physical disk enumeration' -Kind 'error' `
+                -Unit 'state' -Value $null -Availability 'error' -Source 'Get-PhysicalDisk' `
+                -Note 'The simulation file supplied no disks entry, so nothing was queried and no disk is inferred.'
+        } else {
+            $disks = $simulatedDisks
+        }
     } else {
         $session = New-BoundedCimSession
-        try {
-            $arguments = @{ ErrorAction = 'Stop' }
-            if ($null -ne $session) { $arguments['CimSession'] = $session }
-            $disks = @(Get-PhysicalDisk @arguments | Select-Object -First $maxDisks)
-        } catch {
-            $availability = 'error'
-            if ($_.Exception.Message -match 'Access|denied|privilege|permission') { $availability = 'permission_denied' }
-            New-Observation -Id 'storage-query' -Device 'system' -Sensor 'physical disk enumeration' -Kind 'error' `
-                -Unit 'state' -Value $null -Availability $availability -Source 'Get-PhysicalDisk' `
-                -Note 'The storage provider did not answer. Absence is not a health verdict.'
+        if ($null -eq $session) {
+            # Get-PhysicalDisk takes no per-call timeout, so it is not run without
+            # a bounded session. An unbounded fallback query is not available.
+            $enumerationFailed = $true
+            $completeInventory = $false
+            New-Observation -Id 'storage-session' -Device 'system' -Sensor 'physical disk enumeration' -Kind 'error' `
+                -Unit 'state' -Value $null -Availability 'error' -Source 'Get-PhysicalDisk' `
+                -Note 'The storage provider could not be reached inside a bounded session, so it was not queried.'
+        } else {
+            try {
+                $disks = @(Get-PhysicalDisk -CimSession $session -ErrorAction Stop | Select-Object -First $maxDisks)
+            } catch {
+                $availability = 'error'
+                if ($_.Exception.Message -match 'Access|denied|privilege|permission') { $availability = 'permission_denied' }
+                $enumerationFailed = $true
+                $completeInventory = $false
+                New-Observation -Id 'storage-query' -Device 'system' -Sensor 'physical disk enumeration' -Kind 'error' `
+                    -Unit 'state' -Value $null -Availability $availability -Source 'Get-PhysicalDisk' `
+                    -Note 'The storage provider did not answer. Absence is not a health verdict.'
+            }
         }
     }
     if ($disks.Count -eq 0 -and $observations.Count -eq 0) {
         New-Observation -Id 'storage-none' -Device 'system' -Sensor 'physical disk enumeration' -Kind 'identity' `
             -Unit 'state' -Value $null -Availability 'unavailable' -Source 'Get-PhysicalDisk'
     }
-    $reportedTruncation = $false
-    if ($disks.Count -eq $maxDisks) { $reportedTruncation = $true }
+    # A truncated enumeration cannot establish that a selection is unique.
+    if ($completeInventory -and $disks.Count -eq $maxDisks) { $completeInventory = $false }
     try {
         foreach ($disk in $disks) {
             if (-not (Test-Budget)) { break }
@@ -272,13 +434,32 @@ if ($Section -eq 'storage') {
 
         $selection = $null
         $selectionProblem = $null
+        $selectionNote = $null
         if ($DiskSerialNumber -or $DiskFriendlyName) {
-            $selectedMatches = @($disks | Where-Object {
-                    ($DiskSerialNumber -and "$($_.SerialNumber)" -eq $DiskSerialNumber) -or
-                    ($DiskFriendlyName -and "$($_.FriendlyName)" -eq $DiskFriendlyName)
-                })
-            if ($selectedMatches.Count -eq 1) { $selection = $selectedMatches[0] }
-            else { $selectionProblem = 'error' }
+            if ($enumerationFailed) {
+                $selectionProblem = 'error'
+                $selectionNote = 'The inventory did not complete, so the named device was not confirmed and its counters were not read.'
+            } elseif (-not $completeInventory) {
+                $selectionProblem = 'error'
+                $selectionNote = "The inventory stopped at the $maxDisks device bound, so a unique device cannot be confirmed from it. Counters were not read."
+            } else {
+                $selectedMatches = @($disks | Where-Object {
+                        $matched = $true
+                        if ($DiskSerialNumber) { $matched = $matched -and "$($_.SerialNumber)" -eq $DiskSerialNumber }
+                        if ($DiskFriendlyName) { $matched = $matched -and "$($_.FriendlyName)" -eq $DiskFriendlyName }
+                        $matched
+                    })
+                if ($selectedMatches.Count -eq 1) {
+                    $selection = $selectedMatches[0]
+                } else {
+                    $selectionProblem = 'error'
+                    $selectionNote = $(if ($DiskSerialNumber -and $DiskFriendlyName) {
+                            'The serial number and the friendly name do not identify one device together, so no counter was read.'
+                        } else {
+                            'The selection matched no device or more than one device, so counters were not queried.'
+                        })
+                }
+            }
         }
         if ($null -eq $selection -and -not $selectionProblem) {
             New-Observation -Id 'reliability-selection' -Device 'system' -Sensor 'reliability counter selection' `
@@ -288,27 +469,29 @@ if ($Section -eq 'storage') {
         } elseif ($selectionProblem) {
             New-Observation -Id 'reliability-selection' -Device 'system' -Sensor 'reliability counter selection' `
                 -Kind 'availability' -Unit 'state' -Value $null -Availability 'error' `
-                -Source 'Get-StorageReliabilityCounter' `
-                -Note 'The selection matched no device or more than one device, so counters were not queried.'
+                -Source 'Get-StorageReliabilityCounter' -Note $selectionNote
         } else {
             $device = "disk-$($selection.DeviceId)"
             $reliability = $null
             if ($Simulate) {
                 if ($simulated.PSObject.Properties['reliability']) { $reliability = $simulated.reliability }
             } elseif (Test-Budget) {
-                try {
-                    # The Storage cmdlets take no per-call timeout, so the bound comes from the
-                    # CIM session's OperationTimeoutSec when one could be created.
-                    $arguments = @{ ErrorAction = 'Stop' }
-                    if ($null -ne $session) { $arguments['CimSession'] = $session }
-                    $reliability = $selection | Get-StorageReliabilityCounter @arguments
-                } catch {
-                    $availability = 'error'
-                    if ($_.Exception.Message -match 'Access|denied|privilege|permission') { $availability = 'permission_denied' }
-                    if ($_.Exception.Message -match 'timeout|timed out|operation timed out') { $availability = 'error' }
-                    New-Observation -Id "$device-reliability" -Device $device -Sensor 'reliability counters' -Kind 'availability' `
-                        -Unit 'state' -Value $null -Availability $availability -Source 'Get-StorageReliabilityCounter' `
-                        -Note 'Counters need an approved elevated session and a responsive device. Absence is not zero and not a health verdict.'
+                if ($null -eq $session) {
+                    New-Observation -Id "$device-reliability" -Device $device -Sensor 'reliability counters' `
+                        -Kind 'availability' -Unit 'state' -Value $null -Availability 'error' `
+                        -Source 'Get-StorageReliabilityCounter' `
+                        -Note 'The counter query takes no per-call timeout, so it was not run outside a bounded session.'
+                } else {
+                    try {
+                        $reliability = $selection | Get-StorageReliabilityCounter -CimSession $session -ErrorAction Stop
+                    } catch {
+                        $availability = 'error'
+                        if ($_.Exception.Message -match 'Access|denied|privilege|permission') { $availability = 'permission_denied' }
+                        New-Observation -Id "$device-reliability" -Device $device -Sensor 'reliability counters' `
+                            -Kind 'availability' -Unit 'state' -Value $null -Availability $availability `
+                            -Source 'Get-StorageReliabilityCounter' `
+                            -Note 'Counters need an approved elevated session and a responsive device. Absence is not zero and not a health verdict.'
+                    }
                 }
             }
             if ($null -ne $reliability) {
@@ -336,18 +519,25 @@ if ($Section -eq 'storage') {
     } finally {
         if ($null -ne $session) { Remove-CimSession $session -ErrorAction SilentlyContinue }
     }
-    if ($reportedTruncation) {
-        [void]$notes.Add("Device enumeration stopped at the $maxDisks device bound; additional disks were not listed.")
+    if ($disks.Count -eq $maxDisks -and -not $Simulate) {
+        New-CollectorNote "Device enumeration stopped at the $maxDisks device bound; additional disks were not listed."
     }
-    [void]$notes.Add('Health and operational status are provider reports, not a media scan or a failure prediction.')
-    [void]$notes.Add('Wear is the vendor endurance estimate. It is not a probability of failure.')
-    [void]$notes.Add('The provider DeviceId is not the Windows disk number shown by Get-Disk.')
+    New-CollectorNote 'Health and operational status are provider reports, not a media scan or a failure prediction.'
+    New-CollectorNote 'Wear is the vendor endurance estimate. It is not a probability of failure.'
+    New-CollectorNote 'The provider DeviceId is not the Windows disk number shown by Get-Disk.'
 }
 
 if ($Section -eq 'battery') {
     $batteries = @()
     if ($Simulate) {
-        if ($simulated.PSObject.Properties['batteries']) { $batteries = @($simulated.batteries) }
+        $simulatedBatteries = Get-SimulatedSection 'batteries'
+        if ($null -eq $simulatedBatteries) {
+            New-Observation -Id 'battery-simulation' -Device 'system' -Sensor 'battery enumeration' -Kind 'error' `
+                -Unit 'state' -Value $null -Availability 'error' -Source 'Win32_Battery' `
+                -Note 'The simulation file supplied no batteries entry, so no battery was read and none is inferred.'
+        } else {
+            $batteries = $simulatedBatteries
+        }
     } else {
         $session = New-BoundedCimSession
         try {
@@ -410,16 +600,25 @@ if ($Section -eq 'battery') {
         $index++
     }
     if ($batteries.Count -eq $maxBatteries) {
-        [void]$notes.Add("Battery enumeration stopped at the $maxBatteries battery bound.")
+        New-CollectorNote "Battery enumeration stopped at the $maxBatteries battery bound."
     }
-    [void]$notes.Add('Capacity fields are firmware-reported and often absent. A missing value is unavailable, not zero.')
-    [void]$notes.Add('A retained-capacity figure is an arithmetic estimate, not a safety certificate or a failure probability.')
+    New-CollectorNote 'Capacity fields are firmware-reported and often absent. A missing value is unavailable, not zero.'
+    New-CollectorNote 'A retained-capacity figure is an arithmetic estimate, not a safety certificate or a failure probability.'
 }
 
 if ($Section -eq 'thermal') {
     $zones = @()
+    $zonesAnswered = $false
     if ($Simulate) {
-        if ($simulated.PSObject.Properties['zones']) { $zones = @($simulated.zones) }
+        $simulatedZones = Get-SimulatedSection 'zones'
+        if ($null -eq $simulatedZones) {
+            New-Observation -Id 'zone-simulation' -Device 'system' -Sensor 'ACPI thermal zone' -Kind 'error' `
+                -Unit 'state' -Value $null -Availability 'error' -Source 'MSAcpi_ThermalZoneTemperature' `
+                -Note 'The simulation file supplied no zones entry, so no zone was read and none is inferred.'
+        } else {
+            $zones = $simulatedZones
+            $zonesAnswered = $true
+        }
     } else {
         $session = New-BoundedCimSession
         try {
@@ -429,6 +628,7 @@ if ($Section -eq 'thermal') {
             }
             if ($null -ne $session) { $arguments['CimSession'] = $session }
             $zones = @(Get-CimInstance @arguments | Select-Object -First $maxZones)
+            $zonesAnswered = $true
         } catch {
             $availability = 'unavailable'
             if ($_.Exception.Message -match 'Access|denied|privilege|permission') { $availability = 'permission_denied' }
@@ -438,6 +638,11 @@ if ($Section -eq 'thermal') {
         } finally {
             if ($null -ne $session) { Remove-CimSession $session -ErrorAction SilentlyContinue }
         }
+    }
+    if ($zonesAnswered -and $zones.Count -eq 0) {
+        New-Observation -Id 'zone-none' -Device 'system' -Sensor 'ACPI thermal zone' -Kind 'availability' `
+            -Unit 'state' -Value $null -Availability 'unavailable' -Source 'MSAcpi_ThermalZoneTemperature' `
+            -Note 'The query completed and reported no firmware thermal zone. That is not zero degrees.'
     }
     $zoneIndex = 0
     foreach ($zone in $zones) {
@@ -459,95 +664,111 @@ if ($Section -eq 'thermal') {
         $zoneIndex++
     }
 
-    $simulatedLines = @()
-    if ($Simulate -and $simulated.PSObject.Properties['gpuLines']) {
-        $simulatedLines = @($simulated.gpuLines)
-        [void]$notes.Add('GPU rows were replayed from the simulation file through the same parsing path. No executable was run and no driver was queried.')
-    }
-    $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
-    if ($simulatedLines.Count -eq 0 -and $null -eq $smi) {
-        New-Observation -Id 'gpu-nvidia' -Device 'system' -Sensor 'NVIDIA GPU telemetry' -Kind 'availability' `
-            -Unit 'state' -Value $null -Availability 'unsupported' -Source 'nvidia-smi' `
-            -Note 'nvidia-smi is not installed. No GPU temperature is claimed.'
+    $gpuColumns = @(
+        @('timestamp', 'time', 'state'),
+        @('index', 'identity', 'state'),
+        @('name', 'identity', 'state'),
+        @('driverVersion', 'identity', 'state'),
+        @('temperature', 'edge_temperature', 'degC'),
+        @('memoryTemperature', 'memory_temperature', 'degC'),
+        @('utilization', 'utilization', 'percent'),
+        @('graphicsClock', 'clock', 'MHz'),
+        @('powerDraw', 'power', 'W'),
+        @('powerLimit', 'power_limit', 'W')
+    )
+    $gpuSeen = 0
+    $gpuLines = $null
+    if ($Simulate) {
+        # A fixture may describe GPU rows. It may never cause a native query.
+        $simulatedLines = Get-SimulatedSection 'gpuLines'
+        if ($null -eq $simulatedLines) {
+            New-Observation -Id 'gpu-simulation' -Device 'system' -Sensor 'NVIDIA GPU telemetry' -Kind 'availability' `
+                -Unit 'state' -Value $null -Availability 'error' -Source 'nvidia-smi' `
+                -Note 'The simulation file supplied no gpuLines entry. No executable was run and no GPU field is claimed.'
+        } elseif ($simulatedLines.Count -eq 0) {
+            New-Observation -Id 'gpu-empty' -Device 'system' -Sensor 'NVIDIA GPU telemetry' -Kind 'availability' `
+                -Unit 'state' -Value $null -Availability 'unavailable' -Source 'nvidia-smi' `
+                -Note 'The recorded query completed and returned no rows, so no GPU temperature is claimed.'
+        } else {
+            New-CollectorNote 'GPU rows were replayed from the simulation file through the same parsing path. No executable was run and no driver was queried.'
+            $gpuLines = $simulatedLines
+        }
     } elseif (-not (Test-Budget)) {
         New-Observation -Id 'gpu-nvidia-budget' -Device 'system' -Sensor 'NVIDIA GPU telemetry' -Kind 'availability' `
             -Unit 'state' -Value $null -Availability 'error' -Source 'nvidia-smi' `
             -Note 'The section budget was spent before the GPU query, so no GPU reading was taken.'
     } else {
-        $capture = $null
-        if ($simulatedLines.Count -eq 0) {
-            $remaining = [math]::Max(1000, $sectionBudgetMilliseconds - $clock.ElapsedMilliseconds)
+        $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+        if ($null -eq $smi) {
+            New-Observation -Id 'gpu-nvidia' -Device 'system' -Sensor 'NVIDIA GPU telemetry' -Kind 'availability' `
+                -Unit 'state' -Value $null -Availability 'unsupported' -Source 'nvidia-smi' `
+                -Note 'nvidia-smi is not installed. No GPU temperature is claimed.'
+        } else {
+            $remaining = [math]::Max(1000, $SectionBudgetMilliseconds - $clock.ElapsedMilliseconds)
             $capture = Invoke-BoundedCommand -Executable $smi.Source -TimeoutMilliseconds ([int]$remaining) -Arguments @(
                 '--query-gpu=timestamp,index,name,driver_version,temperature.gpu,temperature.memory,utilization.gpu,clocks.current.graphics,power.draw,power.limit',
                 '--format=csv,noheader,nounits'
             )
-        }
-        if ($null -ne $capture -and -not $capture.completed) {
-            New-Observation -Id 'gpu-nvidia-timeout' -Device 'system' -Sensor 'NVIDIA GPU telemetry' -Kind 'availability' `
-                -Unit 'state' -Value $null -Availability 'error' -Source 'nvidia-smi' `
-                -Note 'The query did not complete within the bound and was stopped.'
-        } elseif ($null -ne $capture -and $capture.exitCode -ne 0) {
-            New-Observation -Id 'gpu-nvidia-error' -Device 'system' -Sensor 'NVIDIA GPU telemetry' -Kind 'availability' `
-                -Unit 'state' -Value $null -Availability 'error' -Source 'nvidia-smi' `
-                -Note 'nvidia-smi returned a non-zero exit status, so no field from it is treated as a reading.'
-        } else {
-            $columns = @(
-                @('timestamp', 'time', 'state'),
-                @('index', 'identity', 'state'),
-                @('name', 'identity', 'state'),
-                @('driverVersion', 'identity', 'state'),
-                @('temperature', 'edge_temperature', 'degC'),
-                @('memoryTemperature', 'memory_temperature', 'degC'),
-                @('utilization', 'utilization', 'percent'),
-                @('graphicsClock', 'clock', 'MHz'),
-                @('powerDraw', 'power', 'W'),
-                @('powerLimit', 'power_limit', 'W')
-            )
-            $lines = if ($simulatedLines.Count -gt 0) { $simulatedLines } else {
-                @($capture.stdout -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-            }
-            $seenGpu = 0
-            foreach ($line in $lines) {
-                if (-not (Test-Budget)) { break }
-                if ($seenGpu -ge $maxGpuDevices) {
-                    [void]$notes.Add("GPU output stopped at the $maxGpuDevices device bound.")
-                    break
+            if (-not $capture.completed) {
+                New-Observation -Id 'gpu-nvidia-timeout' -Device 'system' -Sensor 'NVIDIA GPU telemetry' -Kind 'availability' `
+                    -Unit 'state' -Value $null -Availability 'error' -Source 'nvidia-smi' `
+                    -Note 'The query did not complete within the bound and was stopped.'
+            } elseif ($capture.exitCode -ne 0) {
+                New-Observation -Id 'gpu-nvidia-error' -Device 'system' -Sensor 'NVIDIA GPU telemetry' -Kind 'availability' `
+                    -Unit 'state' -Value $null -Availability 'error' -Source 'nvidia-smi' `
+                    -Note 'nvidia-smi returned a non-zero exit status, so no field from it is treated as a reading.'
+            } else {
+                $gpuLines = @($capture.stdout -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                if ($gpuLines.Count -eq 0) {
+                    $gpuLines = $null
+                    New-Observation -Id 'gpu-empty' -Device 'system' -Sensor 'NVIDIA GPU telemetry' -Kind 'availability' `
+                        -Unit 'state' -Value $null -Availability 'unavailable' -Source 'nvidia-smi' `
+                        -Note 'The query completed and returned no rows, so no GPU temperature is claimed.'
                 }
-                $parts = @($line -split ',' | ForEach-Object { $_.Trim() })
-                if ($parts.Count -ne $columns.Count) {
-                    New-Observation -Id "gpu-malformed-$seenGpu" -Device "gpu-$seenGpu" -Sensor 'row' -Kind 'availability' `
-                        -Unit 'state' -Value $null -Availability 'error' -Source 'nvidia-smi' `
-                        -Note 'The row did not have the expected column count and was not parsed.'
-                    continue
-                }
-                $indexText = $parts[1]
-                $indexValue = ConvertTo-InvariantNumber $indexText
-                $gpu = if ($null -ne $indexValue) { "gpu-$([int]$indexValue)" } else { "gpu-row-$seenGpu" }
-                for ($i = 0; $i -lt $columns.Count; $i++) {
-                    $definition = $columns[$i]
-                    $raw = $parts[$i]
-                    $isNa = $raw -eq 'N/A' -or $raw -eq '[N/A]' -or $raw -eq '[Not Supported]' -or $raw -eq ''
-                    $isText = $definition[2] -eq 'state'
-                    $value = $null
-                    if (-not $isNa) {
-                        if ($isText) { $value = $raw }
-                        else {
-                            $value = ConvertTo-InvariantNumber $raw
-                            if ($null -eq $value) { $isNa = $true }
-                        }
-                    }
-                    New-Observation -Id "$gpu-$($definition[0])" -Device $gpu -Sensor $definition[0] -Kind $definition[1] `
-                        -Unit $definition[2] -Value $value `
-                        -Availability $(if ($isNa) { 'unavailable' } else { 'observed' }) -Source 'nvidia-smi' `
-                        -Note $(if ($isNa) { 'The driver reported this field as unavailable for this device. It is not zero.' } else { $null })
-                }
-                $seenGpu++
             }
         }
     }
-    [void]$notes.Add('No universal temperature threshold is applied here. Compare a reading with the exact model specification.')
-    [void]$notes.Add('Fields the driver reports as N/A are unavailable, not zero.')
-    [void]$notes.Add('An ACPI firmware zone is not a CPU junction temperature.')
+    if ($null -ne $gpuLines) {
+        foreach ($line in $gpuLines) {
+            if (-not (Test-Budget)) { break }
+            if ($gpuSeen -ge $maxGpuDevices) {
+                New-CollectorNote "GPU output stopped at the $maxGpuDevices device bound."
+                break
+            }
+            $parts = @($line -split ',' | ForEach-Object { $_.Trim() })
+            if ($parts.Count -ne $gpuColumns.Count) {
+                New-Observation -Id "gpu-malformed-$gpuSeen" -Device "gpu-$gpuSeen" -Sensor 'row' -Kind 'availability' `
+                    -Unit 'state' -Value $null -Availability 'error' -Source 'nvidia-smi' `
+                    -Note 'The row did not have the expected column count and was not parsed.'
+                continue
+            }
+            $indexText = $parts[1]
+            $indexValue = ConvertTo-InvariantNumber $indexText
+            $gpu = if ($null -ne $indexValue) { "gpu-$([int]$indexValue)" } else { "gpu-row-$gpuSeen" }
+            for ($i = 0; $i -lt $gpuColumns.Count; $i++) {
+                $definition = $gpuColumns[$i]
+                $raw = $parts[$i]
+                $isNa = $raw -eq 'N/A' -or $raw -eq '[N/A]' -or $raw -eq '[Not Supported]' -or $raw -eq ''
+                $isText = $definition[2] -eq 'state'
+                $value = $null
+                if (-not $isNa) {
+                    if ($isText) { $value = $raw }
+                    else {
+                        $value = ConvertTo-InvariantNumber $raw
+                        if ($null -eq $value) { $isNa = $true }
+                    }
+                }
+                New-Observation -Id "$gpu-$($definition[0])" -Device $gpu -Sensor $definition[0] -Kind $definition[1] `
+                    -Unit $definition[2] -Value $value `
+                    -Availability $(if ($isNa) { 'unavailable' } else { 'observed' }) -Source 'nvidia-smi' `
+                    -Note $(if ($isNa) { 'The driver reported this field as unavailable for this device. It is not zero.' } else { $null })
+            }
+            $gpuSeen++
+        }
+    }
+    New-CollectorNote 'No universal temperature threshold is applied here. Compare a reading with the exact model specification.'
+    New-CollectorNote 'Fields the driver reports as N/A are unavailable, not zero.'
+    New-CollectorNote 'An ACPI firmware zone is not a CPU junction temperature.'
 }
 
 $observedCount = @($observations | Where-Object { $_.availability -eq 'observed' }).Count
@@ -558,36 +779,14 @@ if ($observedCount -gt 0) {
 }
 if ($script:budgetReported) { $status = 'partial' }
 if ($script:truncated) {
-    [void]$notes.Add("Observation output stopped at the $maxObservations observation bound; later readings were dropped.")
+    New-CollectorNote "Observation output stopped at the $maxObservations observation bound; later readings were dropped."
 }
 
-$document = [ordered]@{
-    schemaVersion = $schemaVersion
-    kind = $kind
-    section = $Section
-    status = $status
-    evidenceSource = $(if ($Simulate) { 'synthetic' } else { 'collected' })
-    capturedAtUtc = [DateTime]::UtcNow.ToString('o')
-    windowsBuild = [Environment]::OSVersion.Version.Build
-    collectorVersion = $collectorVersion
-    elevated = (Get-IsElevated)
-    observations = @($observations)
-    notes = @($notes)
-} | ConvertTo-Json -Depth 8 -Compress
-
-if ($document.Length -gt $maxOutputBytes) {
-    $document = [ordered]@{
-        schemaVersion = $schemaVersion
-        kind = $kind
-        section = $Section
-        status = 'partial'
-        evidenceSource = $(if ($Simulate) { 'synthetic' } else { 'collected' })
-        capturedAtUtc = [DateTime]::UtcNow.ToString('o')
-        windowsBuild = [Environment]::OSVersion.Version.Build
-        collectorVersion = $collectorVersion
-        elevated = (Get-IsElevated)
-        observations = @($observations | Select-Object -First 16)
-        notes = @($notes) + 'Output was reduced to stay inside the maxOutputBytes bound.'
-    } | ConvertTo-Json -Depth 8 -Compress
+if ($CollectWorker) {
+    Write-Output (ConvertTo-SafeJson ([ordered]@{
+                type = 'summary'
+                status = $status
+                truncated = $script:truncated
+                observations = $observations.Count
+            }) 3)
 }
-$document

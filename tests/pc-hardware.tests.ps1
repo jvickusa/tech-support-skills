@@ -37,6 +37,16 @@ Assert-True ($text -notmatch 'Start-Process.*-Verb\s+RunAs') 'collector must not
 Assert-True ($text -notmatch 'Set-ItemProperty|Remove-Item|New-Item|Out-File') 'collector must not write or change state'
 Assert-True ($text -match 'OperationTimeoutSec') 'collector must bound CIM calls with an operation timeout'
 Assert-True ($text -match 'maxObservations') 'collector must cap observation count'
+Assert-True ($text -match 'PC_DIAGNOSTICS_HARDWARE_CHILD') 'the worker path must be guarded from direct use'
+
+$refused = $false
+try {
+    & powershell.exe -NoLogo -NoProfile -NonInteractive -File $script -Section Thermal -CollectWorker 2>&1 | Out-Null
+    $refused = $LASTEXITCODE -ne 0
+} catch {
+    $refused = $true
+}
+Assert-True $refused 'the worker entry point must refuse to run without the parent marker'
 
 # --- preview: non-collecting, bounded, and selection-aware -------------------
 
@@ -151,6 +161,136 @@ if ($null -ne $inventory) {
     Assert-True ($second.Count -eq 1 -and $second[0].value -eq 'unknown adapter') 'a blank adapter name must be labelled, not invented'
     $driver = Get-Observation $inventory 'adapter-1-driver'
     Assert-True ($driver.Count -eq 1 -and $driver[0].availability -eq 'unavailable') 'a missing driver version must be unavailable'
+}
+
+# --- simulation isolation: a fixture never executes a native query ----------
+
+$tempRoot = Join-Path ([IO.Path]::GetTempPath()) ('hardware-sim-' + [guid]::NewGuid().ToString('n'))
+$null = New-Item -ItemType Directory -Path $tempRoot
+$marker = Join-Path $tempRoot 'nvidia-smi-called.txt'
+$shim = Join-Path $tempRoot 'nvidia-smi.cmd'
+[IO.File]::WriteAllText($shim, "@echo off`r`necho called> `"$marker`"`r`nexit /b 0`r`n")
+$savedPath = $env:PATH
+$env:PATH = "$tempRoot;$savedPath"
+try {
+    $zone = '{"InstanceName": "ACPI\\ThermalZone\\TZ00", "CurrentTemperature": 2982}'
+    $emptyGpu = Join-Path $tempRoot 'empty-gpu.json'
+    [IO.File]::WriteAllText($emptyGpu, "{`"zones`": [$zone], `"gpuLines`": []}")
+    $emptyDocument = Invoke-Collector -Arguments @('-Section', 'Thermal', '-Simulate', $emptyGpu)
+    Assert-True ($null -ne $emptyDocument) 'an empty simulation is not JSON'
+    if ($null -ne $emptyDocument) {
+        $emptyRow = Get-Observation $emptyDocument 'gpu-empty'
+        Assert-True ($emptyRow.Count -eq 1 -and $emptyRow[0].availability -eq 'unavailable') 'empty provider output must be reported, not invented'
+        Assert-True ($emptyDocument.evidenceSource -eq 'synthetic') 'an empty simulation is still synthetic'
+    }
+    Assert-True (-not (Test-Path -LiteralPath $marker)) 'an empty simulation must not execute nvidia-smi'
+
+    $noGpu = Join-Path $tempRoot 'no-gpu.json'
+    [IO.File]::WriteAllText($noGpu, "{`"zones`": [$zone]}")
+    $noGpuDocument = Invoke-Collector -Arguments @('-Section', 'Thermal', '-Simulate', $noGpu)
+    Assert-True ($null -ne $noGpuDocument) 'a simulation without GPU rows is not JSON'
+    if ($null -ne $noGpuDocument) {
+        $missingRow = Get-Observation $noGpuDocument 'gpu-simulation'
+        Assert-True ($missingRow.Count -eq 1 -and $missingRow[0].availability -eq 'error') 'a missing GPU fixture entry must be an explicit error'
+        $executed = @($noGpuDocument.notes | Where-Object { $_ -match 'replayed' })
+        Assert-True ($executed.Count -eq 0) 'a missing GPU fixture entry must not claim rows were replayed'
+    }
+    Assert-True (-not (Test-Path -LiteralPath $marker)) 'a simulation without GPU rows must not execute nvidia-smi'
+
+    $malformedGpu = Join-Path $tempRoot 'malformed-gpu.json'
+    [IO.File]::WriteAllText($malformedGpu, "{`"zones`": [$zone], `"gpuLines`": [`"only, three, columns`"]}")
+    $malformedDocument = Invoke-Collector -Arguments @('-Section', 'Thermal', '-Simulate', $malformedGpu)
+    Assert-True ($null -ne $malformedDocument) 'a malformed simulation row is not JSON'
+    if ($null -ne $malformedDocument) {
+        $malformedRow = @($malformedDocument.observations | Where-Object { $_.id -like 'gpu-malformed-*' })
+        Assert-True ($malformedRow.Count -eq 1 -and $malformedRow[0].availability -eq 'error') 'a malformed simulated row must be an error'
+    }
+    Assert-True (-not (Test-Path -LiteralPath $marker)) 'a malformed simulation must not execute nvidia-smi'
+
+    $bare = Join-Path $tempRoot 'bare.json'
+    [IO.File]::WriteAllText($bare, '{}')
+    $bareStorage = Invoke-Collector -Arguments @('-Section', 'Storage', '-Simulate', $bare)
+    Assert-True ($null -ne $bareStorage) 'a bare simulation is not JSON'
+    if ($null -ne $bareStorage) {
+        $bareRow = Get-Observation $bareStorage 'storage-simulation'
+        Assert-True ($bareRow.Count -eq 1 -and $bareRow[0].availability -eq 'error') 'a missing disks entry must be an explicit error'
+        Assert-True ((Get-Observation $bareStorage 'storage-none').Count -eq 0) 'a missing disks entry must not claim that no disk exists'
+    }
+
+    # A serial and a name that name different devices cannot identify one device.
+    $conflicted = Invoke-Collector -Arguments @('-Section', 'Storage', '-Simulate', $simulation, '-DiskSerialNumber', 'FIXTURE-0001', '-DiskFriendlyName', 'Fixture HDD 4TB')
+    Assert-True ($null -ne $conflicted) 'a conflicting selection is not JSON'
+    if ($null -ne $conflicted) {
+        $gate = Get-Observation $conflicted 'reliability-selection'
+        Assert-True ($gate.Count -eq 1 -and $gate[0].availability -eq 'error') 'a serial and name naming different disks must be rejected'
+        $counterRows = @($conflicted.observations | Where-Object { $_.source -eq 'Get-StorageReliabilityCounter' -and $_.availability -eq 'observed' })
+        Assert-True ($counterRows.Count -eq 0) 'a conflicting selection must not read counters'
+    }
+    $agreed = Invoke-Collector -Arguments @('-Section', 'Storage', '-Simulate', $simulation, '-DiskSerialNumber', 'FIXTURE-0001', '-DiskFriendlyName', 'Fixture SSD 2TB')
+    if ($null -ne $agreed) {
+        $agreedWear = Get-Observation $agreed 'disk-0-wear'
+        Assert-True ($agreedWear.Count -eq 1 -and $agreedWear[0].availability -eq 'observed') 'a serial and name naming one device must still read counters'
+    }
+
+    # Sixteen rows is the device bound: uniqueness cannot be confirmed from it.
+    $manyDisks = Join-Path $tempRoot 'many-disks.json'
+    $rows = @()
+    for ($index = 0; $index -lt 16; $index++) {
+        $rows += [ordered]@{
+            DeviceId = "$index"; FriendlyName = "Fixture $index"; SerialNumber = "SERIAL-$index"
+            MediaType = 'SSD'; BusType = 'NVMe'; Size = 1000000
+            HealthStatus = 'Healthy'; OperationalStatus = 'OK'; FirmwareVersion = '1.0'
+        }
+    }
+    [IO.File]::WriteAllText($manyDisks, (@{ disks = $rows; reliability = @{ Wear = 1 } } | ConvertTo-Json -Depth 5))
+    $truncated = Invoke-Collector -Arguments @('-Section', 'Storage', '-Simulate', $manyDisks, '-DiskSerialNumber', 'SERIAL-0')
+    Assert-True ($null -ne $truncated) 'a truncated inventory is not JSON'
+    if ($null -ne $truncated) {
+        $gate = Get-Observation $truncated 'reliability-selection'
+        Assert-True ($gate.Count -eq 1 -and $gate[0].availability -eq 'error') 'a truncated inventory must not confirm a unique device'
+        Assert-True ($gate[0].note -match 'device bound') 'the truncation note must name the bound'
+    }
+}
+finally {
+    $env:PATH = $savedPath
+    Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# --- the advertised deadline terminates a blocked worker --------------------
+
+$workerRoot = Join-Path ([IO.Path]::GetTempPath()) ('hardware-worker-' + [guid]::NewGuid().ToString('n'))
+$null = New-Item -ItemType Directory -Path $workerRoot
+try {
+    $pidPath = Join-Path $workerRoot 'worker.pid'
+    $copiedCollector = Join-Path $workerRoot 'collect-hardware.ps1'
+    Copy-Item -LiteralPath $script -Destination $copiedCollector
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\skills\pc-diagnostics\scripts\sampling.ps1') -Destination (Join-Path $workerRoot 'sampling.ps1')
+    # The worker records its own process id and then blocks far past the budget.
+    # If the deadline were only cooperative, this run would take the full sleep.
+    $injected = "`$Section = `$Section.ToLowerInvariant()`r`nif (`$CollectWorker) { [IO.File]::WriteAllText('$pidPath', `"`$PID`"); Start-Sleep -Seconds 60 }"
+    $source = [IO.File]::ReadAllText($copiedCollector).Replace('$Section = $Section.ToLowerInvariant()', $injected)
+    [IO.File]::WriteAllText($copiedCollector, $source, (New-Object System.Text.UTF8Encoding($false)))
+    $blockClock = [Diagnostics.Stopwatch]::StartNew()
+    $blockedRaw = & powershell.exe -NoLogo -NoProfile -NonInteractive -File $copiedCollector -Section Thermal -SectionBudgetMilliseconds 1500 2>$null | Out-String
+    $blockClock.Stop()
+    $blocked = $null
+    try { $blocked = $blockedRaw | ConvertFrom-Json } catch { }
+    Assert-True ($null -ne $blocked) 'the blocked-worker run did not return a document'
+    if ($null -ne $blocked) {
+        Assert-True ($blocked.termination -eq 'timeout') "the deadline must terminate the worker, got $($blocked.termination)"
+        Assert-True ($blocked.status -eq 'timeout') "a deadline stop must be reported as a timeout, got $($blocked.status)"
+    }
+    Assert-True ($blockClock.ElapsedMilliseconds -lt 6000) "the blocked worker was not stopped at the deadline: $($blockClock.ElapsedMilliseconds) ms"
+    Assert-True (Test-Path -LiteralPath $pidPath) 'the blocked worker never started'
+    if (Test-Path -LiteralPath $pidPath) {
+        $workerId = [int]([IO.File]::ReadAllText($pidPath).Trim())
+        $alive = $false
+        try { $alive = -not ([Diagnostics.Process]::GetProcessById($workerId)).HasExited } catch { $alive = $false }
+        Assert-True (-not $alive) 'the worker process must not survive the deadline'
+    }
+}
+finally {
+    Remove-Item -LiteralPath $workerRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 # --- native bounded snapshot: four sections, no unbounded work -------------

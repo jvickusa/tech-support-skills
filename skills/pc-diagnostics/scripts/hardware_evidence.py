@@ -14,7 +14,13 @@ Contract shared with the site calculator, pinned by ``tests/fixtures/battery-cap
     estimatedRuntimeMinutes = round_half_away_from_zero(capacityWh / drawW * 60, 0)
 
 Rounding is half away from zero, so negative differences round away from zero
-too: -4.605 Wh becomes -4.61 Wh, never -4.60 Wh.
+too: -4.605 Wh becomes -4.61 Wh, never -4.60 Wh. Both implementations run the
+same steps on the same double, so a tie that only appears after a calculation
+resolves identically in each.
+
+An earlier reading is compared only when the caller confirms it came from the
+same battery. A matching design figure is not battery identity: two packs of the
+same model carry it.
 """
 
 from __future__ import annotations
@@ -23,7 +29,6 @@ import argparse
 import json
 import math
 import sys
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -55,6 +60,13 @@ NUMERIC_RANGES: Dict[str, Tuple[float, float]] = {
 }
 TEXT_FIELDS = ("id", "device", "sensor", "kind", "unit", "source")
 CAPACITY_SENSORS = ("designCapacity", "fullChargeCapacity")
+# Identity fields that stay local. The shareable record carries a per-device alias.
+SENSITIVE_SENSORS = ("serial",)
+MARKDOWN_ESCAPES = (
+    ("\\", "\\\\"), ("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"),
+    ("|", "\\|"), ("`", "'"), ("[", "\\["), ("]", "\\]"),
+    ("(", "\\("), (")", "\\)"), ("#", "\\#"),
+)
 LIMITATIONS = [
     "Health and status values are provider reports, not a media scan or a failure prediction.",
     "A missing or denied reading is unavailable. It is not zero and it does not mean healthy.",
@@ -67,18 +79,23 @@ LIMITATIONS = [
 
 
 def round_half_away_from_zero(value: float, places: int) -> Optional[float]:
-    """Round with ties away from zero, matching the site calculator exactly."""
+    """Round with ties away from zero, matching the site calculator step for step.
+
+    Scale, settle binary noise below nine decimals, then round the magnitude.
+    Both implementations run exactly these steps on the same double, so a tie
+    produced by a calculation resolves the same way in each.
+    """
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     numeric = float(value)
     if not math.isfinite(numeric):
         return None
-    quantum = Decimal(1).scaleb(-places)
-    try:
-        rounded = Decimal(repr(numeric)).quantize(quantum, rounding=ROUND_HALF_UP)
-    except InvalidOperation:
-        return None
-    result = float(rounded)
+    scale = 10 ** places
+    scaled = numeric * scale
+    settled = scaled if abs(scaled) >= 1e15 else float(f"{scaled:.9f}")
+    magnitude = math.floor(abs(settled) + 0.5)
+    rounded = -magnitude if settled < 0 else magnitude
+    result = float(rounded) / scale
     return 0.0 if result == 0 else result
 
 
@@ -113,8 +130,13 @@ def _positive(value: Any) -> bool:
 
 
 def compare_readings(earlier_design_wh: float, earlier_full_wh: float,
-                     later_design_wh: float, later_full_wh: float) -> Dict[str, Any]:
-    """Compare two readings only when each carries a design figure and the two agree."""
+                     later_design_wh: float, later_full_wh: float,
+                     same_battery: bool = False) -> Dict[str, Any]:
+    """Compare two readings only when they are comparable and confirmed.
+
+    A delta needs all three: a usable figure in each reading, an explicit
+    confirmation that both came from one battery, and a matching design figure.
+    """
     earlier = retained_percent(earlier_design_wh, earlier_full_wh)
     later = retained_percent(later_design_wh, later_full_wh)
     comparison: Dict[str, Any] = {
@@ -124,6 +146,9 @@ def compare_readings(earlier_design_wh: float, earlier_full_wh: float,
     }
     if earlier is None or later is None:
         comparison["reason"] = "missing-figure"
+        return comparison
+    if not same_battery:
+        comparison["reason"] = "not-confirmed"
         return comparison
     if round_half_away_from_zero(earlier_design_wh, 3) != round_half_away_from_zero(later_design_wh, 3):
         comparison["reason"] = "design-changed"
@@ -240,12 +265,16 @@ def validate(document: Any) -> None:
         if availability == "observed":
             if value is None:
                 raise EvidenceError(f"Observation {identity!r} is observed but carries no value.")
-            if unit in NUMERIC_RANGES:
-                if isinstance(value, bool) or not isinstance(value, (int, float)):
-                    raise EvidenceError(f"Observation {identity!r} needs a numeric value for unit {unit!r}.")
+            if isinstance(value, bool):
+                raise EvidenceError(f"Observation {identity!r} cannot carry a boolean value.")
+            if isinstance(value, (int, float)):
+                # Finiteness is a property of the number, not of its unit.
                 if not math.isfinite(float(value)):
                     raise EvidenceError(f"Observation {identity!r} carries a non-finite value.")
-            elif not isinstance(value, (str, int, float)):
+            elif isinstance(value, str):
+                if unit in NUMERIC_RANGES:
+                    raise EvidenceError(f"Observation {identity!r} needs a numeric value for unit {unit!r}.")
+            else:
                 raise EvidenceError(f"Observation {identity!r} value must be text or a finite number.")
         elif value is not None:
             raise EvidenceError(
@@ -262,10 +291,14 @@ def _clean_text(text: Any, limit: int = MAX_TEXT_LENGTH) -> str:
 
 
 def _escaped(text: Any, limit: int = MAX_TEXT_LENGTH) -> str:
-    """Escape already-cleaned text exactly once, for Markdown tables and HTML readers."""
+    """Escape cleaned text exactly once so untrusted values stay inert in Markdown.
+
+    Brackets and parentheses are escaped as well as the table and HTML characters:
+    a device or sensor name must never become a link, an image or a heading.
+    """
     cleaned = "".join(ch for ch in str(text) if ch >= " " or ch == "\t")
-    cleaned = cleaned.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    cleaned = cleaned.replace("|", "\\|").replace("`", "'")
+    for raw, replacement in MARKDOWN_ESCAPES:
+        cleaned = cleaned.replace(raw, replacement)
     cleaned = " ".join(cleaned.split())
     return cleaned[:limit]
 
@@ -277,6 +310,8 @@ def normalize(document: Dict[str, Any]) -> Dict[str, Any]:
     validate(document)
     observations: List[Dict[str, Any]] = []
     counts = {state: 0 for state in AVAILABILITY}
+    devices = sorted({raw["device"] for raw in document["observations"]})
+    serial_aliases = {device: f"serial-{index}" for index, device in enumerate(devices, 1)}
     for raw in document["observations"]:
         unit = UNIT_ALIASES.get(raw["unit"], raw["unit"])
         availability = raw["availability"]
@@ -290,6 +325,12 @@ def normalize(document: Dict[str, Any]) -> Dict[str, Any]:
             if not low <= numeric <= high:
                 flags.append("out-of-range")
             value = numeric
+        # A serial number stays in the collector output. The record keeps an alias
+        # so a device can still be followed across rows without carrying identity.
+        redacted = False
+        if availability == "observed" and raw["sensor"] in SENSITIVE_SENSORS and value is not None:
+            value = serial_aliases[raw["device"]]
+            redacted = True
         counts[availability] += 1
         entry: Dict[str, Any] = {
             "id": _clean_text(raw["id"], MAX_ID_LENGTH),
@@ -306,9 +347,19 @@ def normalize(document: Dict[str, Any]) -> Dict[str, Any]:
             entry["note"] = _clean_text(note, MAX_NOTE_LENGTH)
         if flags:
             entry["flags"] = flags
+        if redacted:
+            entry["redacted"] = "serial"
         observations.append(entry)
     observations.sort(key=lambda item: (item["device"], item["sensor"], item["id"]))
     origin = document.get("evidenceSource")
+    status = document.get("status", "unavailable")
+    notes = [_clean_text(note, MAX_NOTE_LENGTH) for note in (document.get("notes") or [])]
+    notes = [note for note in notes if note]
+    limitations = list(LIMITATIONS)
+    if status in ("partial", "timeout"):
+        limitations.append(
+            f"The collector reported status '{status}': some readings were not collected."
+        )
     return {
         "schemaVersion": SCHEMA_VERSION,
         "kind": EVIDENCE_KIND,
@@ -319,7 +370,7 @@ def normalize(document: Dict[str, Any]) -> Dict[str, Any]:
         },
         "source": {
             "section": document["section"],
-            "status": document.get("status", "unavailable"),
+            "status": status,
             "capturedAtUtc": _clean_text(document.get("capturedAtUtc", ""), 64) or None,
             "windowsBuild": document.get("windowsBuild"),
             "collectorVersion": _clean_text(document.get("collectorVersion", ""), 32) or None,
@@ -327,24 +378,39 @@ def normalize(document: Dict[str, Any]) -> Dict[str, Any]:
         },
         "counts": counts,
         "observations": observations,
+        "notes": notes,
         "derived": _derived_capacity(observations),
-        "limitations": list(LIMITATIONS),
+        "limitations": limitations,
     }
 
 
 def _derived_capacity(observations: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """Derive a figure per device. Never drop a device, never use an implausible value."""
     by_device: Dict[str, Dict[str, Dict[str, Any]]] = {}
+    ambiguous: Dict[str, List[str]] = {}
     for observation in observations:
-        if observation["sensor"] not in CAPACITY_SENSORS:
+        sensor = observation["sensor"]
+        if sensor not in CAPACITY_SENSORS:
             continue
-        by_device.setdefault(observation["device"], {})[observation["sensor"]] = observation
+        sensors = by_device.setdefault(observation["device"], {})
+        if sensor in sensors:
+            # Two readings for one device and one sensor cannot be reconciled, even
+            # when their observation ids differ. Neither is used.
+            ambiguous.setdefault(observation["device"], []).append(sensor)
+        sensors[sensor] = observation
     if not by_device:
         return None
     batteries: List[Dict[str, Any]] = []
     incomplete: List[Dict[str, Any]] = []
     for device in sorted(by_device):
         values = by_device[device]
+        if device in ambiguous:
+            incomplete.append({
+                "device": device,
+                "reason": "duplicate-capacity",
+                "sensors": sorted(set(ambiguous[device])),
+            })
+            continue
         missing = [sensor for sensor in CAPACITY_SENSORS if sensor not in values]
         if missing:
             incomplete.append({"device": device, "reason": "missing-capacity", "missing": missing})
@@ -420,6 +486,8 @@ def render_markdown(record: Dict[str, Any]) -> str:
     lines.append("| --- | --- | --- | --- | --- | --- |")
     for observation in record["observations"]:
         value = _format_value(observation)
+        if observation.get("redacted"):
+            value = f"{value} (alias; the raw value stays local)"
         if observation.get("flags"):
             value = f"{value} ({', '.join(observation['flags'])})"
         lines.append(
@@ -429,6 +497,10 @@ def render_markdown(record: Dict[str, Any]) -> str:
                 availability=observation["availability"], source=_escaped(observation["source"]),
             )
         )
+    if record.get("notes"):
+        lines.extend(["", "## Collector notes", ""])
+        for note in record["notes"]:
+            lines.append(f"- {_escaped(note, MAX_NOTE_LENGTH)}")
     derived = record.get("derived")
     if derived:
         lines.extend(["", "## Derived capacity", ""])
@@ -447,7 +519,9 @@ def render_markdown(record: Dict[str, Any]) -> str:
             lines.append("")
             for item in derived["incomplete"]:
                 missing = ", ".join(item.get("missing", []))
-                if missing:
+                if item.get("sensors"):
+                    detail = "conflicting " + ", ".join(item["sensors"]) + " readings; none were used"
+                elif missing:
                     detail = f"missing {missing}"
                 elif item.get("availabilities"):
                     detail = ", ".join(
@@ -466,8 +540,9 @@ def render_markdown(record: Dict[str, Any]) -> str:
         lines.append(f"- {limitation}")
     lines.extend([
         "",
-        "Use an alias for the machine and review device names before sharing. This report is",
-        "written locally and is not a health score or a failure prediction.",
+        "Serial numbers appear as per-device aliases here; the raw values stay in the local",
+        "collector output. Review model names before sharing. This report is written locally",
+        "and is not a health score or a failure prediction.",
         "",
     ])
     return "\n".join(lines)
@@ -477,7 +552,8 @@ def render_markdown(record: Dict[str, Any]) -> str:
 
 
 def _capacity_report(design_wh: float, full_wh: float, earlier_design_wh: Optional[float],
-                     earlier_full_wh: Optional[float], draw_w: Optional[float]) -> Dict[str, Any]:
+                     earlier_full_wh: Optional[float], draw_w: Optional[float],
+                     same_battery: bool = False) -> Dict[str, Any]:
     for name, value in (("design", design_wh), ("full", full_wh)):
         if not _positive(value):
             raise EvidenceError(f"--{name} must be a finite number greater than zero.")
@@ -504,7 +580,14 @@ def _capacity_report(design_wh: float, full_wh: float, earlier_design_wh: Option
                 "--earlier-full needs --earlier-design: comparability is not established "
                 "without the design figure the earlier report showed."
             )
-        report["comparison"] = compare_readings(earlier_design_wh, earlier_full_wh, design_wh, full_wh)
+        if not same_battery:
+            raise EvidenceError(
+                "--earlier-full needs --same-battery: a matching design figure does not "
+                "establish that both readings came from one battery."
+            )
+        report["comparison"] = compare_readings(
+            earlier_design_wh, earlier_full_wh, design_wh, full_wh, same_battery=True
+        )
     return report
 
 
@@ -527,6 +610,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     capacity_parser.add_argument("--earlier-full", type=float, dest="earlier_full",
                                  help="Earlier reported full charge capacity in Wh.")
     capacity_parser.add_argument("--draw", type=float, help="Average system draw in W for a runtime estimate.")
+    capacity_parser.add_argument("--same-battery", action="store_true", dest="same_battery",
+                                 help="Confirm both readings came from one battery before comparing.")
     capacity_parser.add_argument("--format", choices=("text", "json"), default="text")
 
     arguments = parser.parse_args(argv)
@@ -534,7 +619,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if arguments.command == "capacity":
             report = _capacity_report(arguments.design, arguments.full,
                                       arguments.earlier_design, arguments.earlier_full,
-                                      arguments.draw)
+                                      arguments.draw, arguments.same_battery)
             if arguments.format == "json":
                 print(json.dumps(report, indent=2, sort_keys=True))
             else:
