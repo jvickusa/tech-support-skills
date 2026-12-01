@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "kind": "hardware",
+  "section": "thermal",
+  "status": "timeout",
+  "evidenceSource": "collected",
+  "capturedAtUtc": "2026-01-01T00:00:00.0000000Z",
+  "windowsBuild": 26200,
+  "collectorVersion": "<script>alert('v')</script>",
+  "elevated": false,
+  "observations": [
+    { "id": "zone-query", "device": "system", "sensor": "ACPI thermal zone", "kind": "availability", "unit": "state", "value": null, "availability": "permission_denied", "source": "MSAcpi_ThermalZoneTemperature" },
+    { "id": "section-budget", "device": "system", "sensor": "section budget", "kind": "availability", "unit": "state", "value": null, "availability": "error", "source": "collect-hardware.ps1", "note": "The section stopped after its budget. Earlier readings are preserved." },
+    { "id": "gpu-nvidia-timeout", "device": "system", "sensor": "NVIDIA GPU telemetry", "kind": "availability", "unit": "state", "value": null, "availability": "error", "source": "nvidia-smi", "note": "The query did not complete within the bound and was stopped." }
+  ],
+  "notes": [
+    "Synthetic timeout fixture with a hostile collector version string in the top-level metadata."
+  ]
+}

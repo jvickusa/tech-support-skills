@@ -157,3 +157,91 @@ The public installation README now states that `--list` writes no skill but `npx
 Windows Python 3.14 ran 82 tests with 11 platform skips; WSL Linux Python 3.14 ran the same 82 tests with 3 skips, including the connected symlink fixtures. The 32 install-checker cases include a linked root beside a found installation asserting `inspection-completed`, `coverage: partial` and the exact `uninspected_roots` entry. Five Node TURN tests passed. The real check on this machine reports `none-found` with `coverage: complete`, 207 unrelated folders counted and unread.
 
 Not established locally: a macOS run of the link fixtures, Python 3.10, or a path that changes between inspection and use. The GitHub Actions matrix remains the authority for macOS and 3.10. Coverage describes the documented locations only; it is not discovery across the drive.
+
+## Hardware evidence: thermal, battery and drive capability, December 1, 2026
+
+This candidate extends the released pc-diagnostics skill with three reference modules, a bounded read-only collector and an offline normalizer. It adds no dependency, no elevation, no install step and no network request.
+
+Reference modules: `references/thermal.md` (sensor identity, published model limits, limit reasons, thermal-versus-power decisions, stop conditions, handoffs to game-diagnostic and game-optimizer), `references/power.md` (capacity versus consumption versus charging versus reporting, the capacity arithmetic contract, Windows report inventory, charging branches, unsafe repairs) and `references/storage-health.md` (data gate, identity, NVMe and ATA field semantics, performance quantities, no-benchmark rule).
+
+### Collector
+
+`scripts/collect-hardware.ps1` takes `-Section Inventory|Storage|Battery|Thermal` and an optional `-Preview`. It emits one JSON object per section with `schemaVersion`, `kind`, `section`, `status`, `capturedAtUtc`, `windowsBuild`, `collectorVersion`, `elevated`, `observations` and `notes`. Each observation carries `id`, `device`, `sensor`, `kind`, `unit`, `value`, `availability` and `source`; availability is `observed`, `unavailable`, `unsupported`, `permission_denied` or `error`.
+
+It never elevates, installs, writes a file, runs a self-test or changes a limit. The parent process owns the advertised 15-second section deadline: it starts one worker, reads its JSON rows as they arrive, stops that worker when the budget expires and keeps the rows already emitted, reporting `termination` and a `timeout` status. Cooperative budget checks and the CIM operation timeout remain as supplementary protection, and the storage provider is not queried at all when a bounded session cannot be created, because it has no per-call timeout. `-CollectWorker` is internal and refuses to run without the parent's environment marker. A `-Simulate` file never executes a native query; a missing fixture key is an explicit error rather than an empty machine. The NVIDIA query is one bounded invocation inside that deadline. The script is ASCII-only so Windows PowerShell 5.1 reads it correctly; the PowerShell fixture asserts that.
+
+### Native run on the implementation machine
+
+Windows 11 build 26200, Windows PowerShell 5.1.26100.9818, standard-user session.
+
+- **Inventory:** two adapters with names and driver versions.
+- **Storage:** one NVMe SSD, `Healthy`, `OK`, model and firmware populated. `Get-StorageReliabilityCounter` failed with "Access to a CIM resource was not available to the client" and was recorded as `permission_denied`, not zero.
+- **Battery:** `Win32_Battery` returned no instances. The section reports `unavailable`, which is correct for a desktop.
+- **Thermal:** `MSAcpi_ThermalZoneTemperature` returned "Access denied" and was recorded as `permission_denied`. `nvidia-smi` returned one GPU row; `temperature.gpu` 29, `temperature.memory` `N/A`, utilization 1, clock 427, power 14.19, limit 180. The `N/A` field stayed `unavailable`.
+
+Not established by this run: a populated reliability-counter path, any battery capacity value, any thermal zone value, any macOS or Linux execution, any non-NVIDIA GPU, and any statement about sensor accuracy or sampling overhead.
+
+### Normalizer
+
+`scripts/hardware_evidence.py` has two subcommands. `normalize` bounds its input to 512 KiB and 512 observations, rejects duplicate JSON keys and duplicate observation ids, requires the declared field types, refuses an availability that disagrees with its value, flags implausible numeric values without deleting them, validates every numeric value as finite whatever its unit, refuses to derive a figure from conflicting readings for one device and sensor, carries the collector's notes and coverage limitations into the record and the report, replaces serial numbers with per-device aliases so raw identifiers stay local, derives a figure per battery device while naming every device it could not derive, records explicit provenance (`collected`, `synthetic` or `supplied`) and escapes untrusted text exactly once when rendering Markdown, including top-level metadata, table cells and link or image syntax. `capacity` prints the retained-capacity figure from two reported values and reports a change only when `--earlier-design` and `--same-battery` are both supplied.
+
+The capacity contract is signed and shared with the site calculator through `tests/fixtures/battery-capacity-golden.json`, copied byte for byte into both repositories:
+
+```
+retainedPercent         = round_half_away_from_zero(full / design * 100, 1)
+capacityLostWh          = round_half_away_from_zero(design - full, 2)
+estimatedRuntimeMinutes = round_half_away_from_zero(capacityWh / drawW * 60, 0)
+```
+
+Ties round away from zero in both implementations, so a negative difference such as `-4.605 Wh` becomes `-4.61 Wh` rather than `-4.60 Wh`. Both run the same steps on the same double: scale, settle binary noise below nine decimals, then round the magnitude. A tie that only appears after a calculation therefore resolves identically, which direct rounding examples alone do not establish.
+
+The fixture pins rounding at several precisions, retained capacity including values above 100 percent, capacity lost, runtime, calculated boundary cases where the tie appears only after the arithmetic, values small enough to round to zero, eight comparison cases covering exact ties, a small energy change with an equal retained share, an unconfirmed same-battery reading, a floating-point boundary, a changed design figure and above-100-percent capacity, milliwatt-hour conversion, and the invalid numeric and malformed text cases.
+
+### Deterministic verification
+
+`python -m unittest tests.test_hardware_evidence` ran 50 tests on Windows Python 3.14.4, and `python -m unittest discover -s tests` ran 132 tests with 11 skips. They cover the shared golden contract in both directions, exact ties and floating-point boundaries, signed negative differences, retained capacity above 100 percent, milliwatt-hour conversion, per-device derivation across three batteries, an unavailable figure and an unsupported sentinel each named rather than dropped, an out-of-range capacity kept out of every derived figure, provenance for synthetic and collected input, hostile text in both a table cell and the top-level metadata, a timeout record, duplicate JSON keys, duplicate observation ids, non-finite JSON numbers, availability/value disagreement, oversized and malformed input, invalid UTF-8, observation and text bounds, conflicting capacity readings, preserved collector notes, aliased serial numbers, inert link and image syntax, and the command-line exit codes and messages.
+
+`powershell -NoProfile -NonInteractive -File tests/pc-hardware.tests.ps1` passed. It asserts the ASCII-only requirement, the absence of elevation and state-changing verbs, the presence of a CIM operation timeout and an observation cap, the worker guard, and the non-collecting preview for all four sections including its published bounds. It then proves that the advertised deadline terminates a blocked worker: a copied collector records its worker process id, sleeps past the budget, and must still return inside six seconds with `termination: timeout`, a `timeout` status and no surviving process. A marker-writing `nvidia-smi` shim first on `PATH` proves that missing, empty and malformed simulation data never executes a native query, and that a missing `disks` key never becomes a claim that no disk exists. It then replays `tests/fixtures/collector-simulation.json` through the real formatting path, without requiring the vendor tool to be installed, so the parsing path is pinned on a machine that has no NVIDIA device. It asserts that a confirmed serial selects exactly one device for counters, that an unconfirmed or mismatched selection reads none, that a genuine zero counter stays observed while a null counter stays unavailable, that a zero capacity becomes `unsupported` while a zero charge level stays observed, that a firmware zone is labelled as one, that `N/A`, `[Not Supported]` and a non-numeric field stay unavailable, that a short row is reported as an error, and that the simulated battery output normalizes to 73.7 percent with the incomplete devices named. Four bounded native runs follow, asserting valid JSON, a collected origin, a status inside the documented set, and an elapsed time inside the outer bound.
+
+Fixtures are synthetic and labelled as such, and the normalizer reports their origin in every record. They reproduce the shape of documented provider output; they do not establish how often a field is populated on real hardware.
+
+### Boundaries preserved
+
+No benchmark, self-test, filesystem repair, format, firmware update or SMART reset is offered. No universal temperature threshold and no health score is produced. Drive guidance keeps disk-cleanup's capacity ownership and game-diagnostic's frame-capture ownership. Battery guidance keeps the manufacturer's safety route ahead of every diagnostic step.
+
+### Batch 6 corrections, final candidate
+
+Independent review of the first revision required corrections rather than new scope. Functional
+revisions for owner review are `5b0c788` in `tech-support-skills` and `493336b` in
+`crap-internet`; later commits here only update this record. The hardware fixture now launches
+about twenty bounded child collectors and one deliberate deadline stop, so its runner budget moved
+from the shell-startup limit to a 150-second hang guard; the deadline proof itself is unchanged.
+All six matrix jobs pass on `c934f28`, which differs from the functional revision only in that
+fixture budget.
+
+The collector deadline is now enforced by the parent, which terminates its own worker and keeps
+the rows already emitted. The blocked-worker regression copies the collector, makes the worker
+write its process id and sleep for 60 seconds, then asserts the run returns inside six seconds
+with `termination: timeout`, a `timeout` status and no surviving worker process. A cooperative
+check alone would have taken the full sleep. Provider timeouts stay supplementary, and no claim
+is made that kernel, driver or provider activity itself is cancelled.
+
+Simulation isolation is structural. A missing `gpuLines`, `disks`, `batteries`, `zones` or
+`adapters` key is an explicit error, an empty array is an explicit empty result, and no simulated
+run can execute a native query. A marker-writing `nvidia-smi` shim placed first on `PATH` proves
+it for missing, empty and malformed simulation data.
+
+Storage selection requires exactly one device: a serial number and a friendly name supplied
+together must name the same device, and a truncated or failed inventory cannot confirm
+uniqueness. Detailed counters stay limited to that confirmed device.
+
+The normalizer now rejects conflicting capacity readings for one device and sensor, applies
+finite-value validation whatever the unit, carries collector notes and coverage limitations into
+the record and report, aliases serial numbers, and keeps Markdown link and image syntax inert.
+The capacity comparison requires an explicit same-battery confirmation in both the CLI and the
+site calculator, and both implementations share one rounding procedure pinned by calculated
+tie cases.
+
+Still not validated natively: a populated reliability-counter path, a real battery capacity
+reading, a non-NVIDIA GPU, macOS or Linux execution, continuous sensor sampling and controlled
+thermal experiments. Those remain deferred rather than claimed.

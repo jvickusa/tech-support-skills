@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "kind": "hardware",
+  "evidenceSource": "synthetic",
+  "section": "battery",
+  "status": "observed",
+  "capturedAtUtc": "2026-01-01T00:00:00.0000000Z",
+  "windowsBuild": 26200,
+  "collectorVersion": "1.0",
+  "elevated": false,
+  "observations": [
+    { "id": "battery-0-chargeRemaining", "device": "battery-0", "sensor": "chargeRemaining", "kind": "state_of_charge", "unit": "percent", "value": 87, "availability": "observed", "source": "Win32_Battery" },
+    { "id": "battery-0-batteryStatus", "device": "battery-0", "sensor": "batteryStatus", "kind": "charging_state", "unit": "state", "value": 2, "availability": "observed", "source": "Win32_Battery" },
+    { "id": "battery-0-designCapacity", "device": "battery-0", "sensor": "designCapacity", "kind": "capacity", "unit": "mWh", "value": 61300, "availability": "observed", "source": "Win32_Battery" },
+    { "id": "battery-0-fullChargeCapacity", "device": "battery-0", "sensor": "fullChargeCapacity", "kind": "capacity", "unit": "mWh", "value": 45200, "availability": "observed", "source": "Win32_Battery" },
+    { "id": "battery-0-designVoltage", "device": "battery-0", "sensor": "designVoltage", "kind": "voltage", "unit": "mV", "value": 11550, "availability": "observed", "source": "Win32_Battery" }
+  ],
+  "notes": [
+    "Synthetic fixture shaped from the documented Win32_Battery properties. It is not a real battery report."
+  ]
+}
