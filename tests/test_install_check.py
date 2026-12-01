@@ -193,7 +193,7 @@ class InstallCheck(unittest.TestCase):
         make_link(target, root)
         code, payload = self.payload()
         self.assertEqual(code, 0)
-        self.assertEqual(payload["status"], "none-found")
+        self.assertEqual(payload["status"], "incomplete")
         self.assertEqual(len(payload["linked_roots"]), 1)
         self.assertEqual(payload["installed"], [])
         self.assertTrue(any("not followed" in (note or "") for note in [payload["root_states"][1]["note"]]))
@@ -252,6 +252,110 @@ class InstallCheck(unittest.TestCase):
         self.assertEqual(payload["installed"][0]["skill"], SKILL)
         self.assertIn(str(self.folder), " ".join(payload["checked_roots"]))
         self.assertIn("not package validation", payload["limits"])
+
+    def test_directory_link_is_classified_not_skipped(self):
+        target = self.outside / SKILL
+        make_skill(target.parent)
+        make_link(target, self.folder / ".agents" / "skills" / SKILL)
+        code, payload = self.payload()
+        self.assertEqual(code, 0)
+        self.assertEqual(len(payload["installed"]), 1, "a directory link must not be skipped")
+        self.assertEqual(payload["installed"][0]["status"], "linked")
+
+    def test_linked_parent_folder_before_the_root_is_not_inspected(self):
+        real = self.outside / "agents-home"
+        make_skill(real / "skills")
+        make_link(real, self.home / ".agents")
+        code, payload = self.payload()
+        self.assertEqual(code, 0)
+        self.assertEqual(payload["status"], "incomplete")
+        self.assertEqual(payload["installed"], [])
+        self.assertEqual(len(payload["linked_roots"]), 1)
+        root = payload["root_states"][0]
+        self.assertEqual(root["state"], "linked")
+        self.assertIn(".agents", root["note"])
+        self.assertIn("not followed or inspected", root["note"])
+        code, text = self.run_check()
+        self.assertNotIn("Install one", text)
+
+    def test_nested_linked_folder_is_not_followed(self):
+        directory = make_skill(self.folder / ".agents" / "skills")
+        target = self.outside / "nested-source"
+        target.mkdir()
+        (target / "SKILL.md").write_text("---\nname: pc-diagnostics\n---\n", encoding="utf-8")
+        make_link(target, directory / SKILL)
+        code, payload = self.payload()
+        self.assertEqual(code, 0)
+        entry = payload["installed"][0]
+        self.assertFalse(any("nested copy" in finding for finding in entry["findings"]))
+        self.assertTrue(any("nested folder was not inspected" in note for note in entry["notes"]))
+
+    def test_linked_license_is_reported_and_left_uninspected(self):
+        directory = make_skill(self.folder / ".agents" / "skills", license_file=False)
+        target = self.outside / "LICENSE"
+        target.write_text("MIT\n", encoding="utf-8")
+        make_link(target, directory / "LICENSE")
+        code, payload = self.payload()
+        self.assertEqual(code, 0)
+        entry = payload["installed"][0]
+        self.assertEqual(entry["status"], "linked")
+        self.assertEqual(entry["findings"], [])
+        self.assertTrue(any("LICENSE is a link" in note for note in entry["notes"]))
+
+    def test_broken_license_link_is_a_problem(self):
+        directory = make_skill(self.folder / ".agents" / "skills", license_file=False)
+        target = self.outside / "LICENSE"
+        target.write_text("MIT\n", encoding="utf-8")
+        make_link(target, directory / "LICENSE")
+        target.unlink()
+        code, payload = self.payload()
+        self.assertEqual(code, 1)
+        findings = " ".join(payload["installed"][0]["findings"])
+        self.assertIn("LICENSE is a broken link", findings)
+        self.assertNotIn("missing license file", findings)
+
+    def test_incomplete_copy_counts_as_a_scope_conflict(self):
+        make_skill(self.home / ".agents" / "skills")
+        make_skill(self.folder / ".agents" / "skills", skill_md=False)
+        code, payload = self.payload()
+        self.assertEqual(code, 1)
+        self.assertEqual(len(payload["same_agent_conflicts"]), 1)
+        self.assertEqual(payload["same_agent_conflicts"][0]["skill"], SKILL)
+
+    def test_conflict_groups_by_agent_with_a_third_agent_reusing_the_skill(self):
+        make_skill(self.home / ".agents" / "skills")
+        make_skill(self.folder / ".agents" / "skills")
+        make_skill(self.folder / ".claude" / "skills")
+        code, payload = self.payload()
+        self.assertEqual(code, 1)
+        self.assertEqual(len(payload["same_agent_conflicts"]), 1)
+        self.assertEqual(payload["same_agent_conflicts"][0]["skill"], SKILL)
+        self.assertEqual(len(payload["cross_agent_reuse"]), 1)
+        self.assertEqual(payload["cross_agent_reuse"][0]["skill"], SKILL)
+        self.assertEqual({entry["agent"] for entry in payload["installed"]}, {"Codex", "Claude Code"})
+
+    def test_linked_root_is_distinguished_from_an_absent_root(self):
+        target = self.outside / "skills"
+        make_skill(target)
+        root = self.home / ".agents" / "skills"
+        root.parent.mkdir(parents=True)
+        make_link(target, root)
+        code, payload = self.payload()
+        states = {entry["root"]: entry["state"] for entry in payload["root_states"]}
+        self.assertEqual(states[str(root)], "linked")
+        self.assertEqual(states[str(self.folder / ".agents" / "skills")], "absent")
+        self.assertEqual(payload["linked_roots"], [str(root)])
+        self.assertEqual(payload["status"], "incomplete")
+
+    def test_text_and_json_agree_on_status_and_counts(self):
+        make_skill(self.folder / ".agents" / "skills", license_file=False)
+        code, text = self.run_check()
+        _, payload = self.payload()
+        self.assertEqual(code, 1)
+        self.assertEqual(payload["status"], "inspection-completed")
+        self.assertIn(f"Inspection status: {payload['status']}", text)
+        self.assertEqual(payload["problems"], 1)
+        self.assertIn("1 released-skill folder(s) need attention, 0 have no reported problem", text)
 
     def test_invalid_paths_exit_with_usage_error(self):
         with self.assertRaises(SystemExit) as raised:
