@@ -1,0 +1,160 @@
+{
+  "method": "matched-runs-v1",
+  "note": "Every run value below is invented. The fixture checks arithmetic and decision rules, not any machine or game.",
+  "cases": [
+    {
+      "name": "four pairs with a positive mean and a wide interval",
+      "evidence": "synthetic",
+      "metric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 3 },
+      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "courtyard", "tool": "PresentMon 2.3.0", "method": "frametime-v1" },
+      "guardrails": [{ "id": "g1", "label": "Image quality accepted", "met": true }],
+      "runs": [
+        ["p1", "A", 80], ["p1", "B", 84],
+        ["p2", "A", 82], ["p2", "B", 85],
+        ["p3", "A", 81], ["p3", "B", 83],
+        ["p4", "A", 79], ["p4", "B", 84]
+      ],
+      "expect": {
+        "decision": "inconclusive",
+        "reason": "interval-spans-margin",
+        "delta": { "n": 4, "mean": 3.5, "median": 3.5, "sd": 1.2909944, "min": 2, "max": 5 },
+        "interval": { "lower": 1.4457, "upper": 5.5543, "margin": 2.0543, "t": 3.1824463 },
+        "states": {
+          "a": { "runs": 4, "mean": 80.5, "sd": 1.2909944, "cv": 0.0160373, "min": 79, "max": 82 },
+          "b": { "runs": 4, "mean": 84, "sd": 0.8164966, "cv": 0.0097202, "min": 83, "max": 85 }
+        }
+      }
+    },
+    {
+      "name": "a difference inside the chosen margin is equivalent",
+      "evidence": "synthetic",
+      "metric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 1 },
+      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "street", "tool": "PresentMon 2.3.0" },
+      "guardrails": [],
+      "runs": [
+        ["p1", "A", 100], ["p1", "B", 100.2],
+        ["p2", "A", 100.2], ["p2", "B", 100.1],
+        ["p3", "A", 99.9], ["p3", "B", 100.0],
+        ["p4", "A", 100.1], ["p4", "B", 100.1]
+      ],
+      "expect": {
+        "decision": "equivalent",
+        "reason": "interval-inside-margin",
+        "delta": { "n": 4, "mean": 0.05, "median": 0.05, "sd": 0.1290994, "min": -0.1, "max": 0.2 },
+        "interval": { "lower": -0.1554, "upper": 0.2554, "margin": 0.2054, "t": 3.1824463 }
+      }
+    },
+    {
+      "name": "a lower-is-better metric degrades when the interval sits below the margin",
+      "evidence": "synthetic",
+      "metric": { "id": "p99ms", "unit": "ms", "direction": "lower", "minimumWorthwhile": 2 },
+      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "market", "tool": "PresentMon 2.3.0" },
+      "guardrails": [],
+      "runs": [
+        ["p1", "A", 30], ["p1", "B", 40],
+        ["p2", "A", 32], ["p2", "B", 42],
+        ["p3", "A", 31], ["p3", "B", 41]
+      ],
+      "expect": {
+        "decision": "degradation",
+        "reason": "interval-below-margin",
+        "delta": { "n": 3, "mean": -10, "median": -10, "sd": 0, "min": -10, "max": -10 },
+        "interval": { "lower": -10, "upper": -10, "margin": 0, "t": 4.3026527 }
+      }
+    },
+    {
+      "name": "an undeclared scene difference is incomparable",
+      "evidence": "synthetic",
+      "metric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 2 },
+      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "courtyard", "tool": "PresentMon 2.3.0" },
+      "guardrails": [],
+      "runs": [
+        ["p1", "A", 70], ["p1", "B", 74],
+        ["p2", "A", 72], ["p2", "B", 75, { "scene": "courtyard-night" }]
+      ],
+      "expect": {
+        "decision": "incomparable",
+        "reason": "condition-difference",
+        "differing": ["scene"]
+      }
+    },
+    {
+      "name": "a missing run leaves two usable pairs and a wide interval",
+      "evidence": "synthetic",
+      "metric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 2 },
+      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "dock", "tool": "PresentMon 2.3.0" },
+      "guardrails": [],
+      "runs": [
+        ["p1", "A", 70], ["p1", "B", 74],
+        ["p2", "A", 72], ["p2", "B", 75],
+        ["p3", "A", 71], ["p3", "B", null, null, "missing"]
+      ],
+      "expect": {
+        "decision": "inconclusive",
+        "reason": "interval-spans-margin",
+        "delta": { "n": 2, "mean": 3.5, "median": 3.5, "sd": 0.7071068, "min": 3, "max": 4 },
+        "interval": { "lower": -2.8531, "upper": 9.8531, "margin": 6.3531, "t": 12.7062047 },
+        "excluded": ["p3"]
+      }
+    },
+    {
+      "name": "a failed guardrail blocks an otherwise positive result",
+      "evidence": "synthetic",
+      "metric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 1 },
+      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "courtyard", "tool": "PresentMon 2.3.0" },
+      "guardrails": [{ "id": "g1", "label": "Image quality accepted", "met": false }],
+      "runs": [
+        ["p1", "A", 80], ["p1", "B", 84],
+        ["p2", "A", 82], ["p2", "B", 85],
+        ["p3", "A", 81], ["p3", "B", 83],
+        ["p4", "A", 79], ["p4", "B", 84]
+      ],
+      "expect": { "decision": "degradation", "reason": "guardrail-failed" }
+    },
+    {
+      "name": "no chosen margin cannot support a keep decision",
+      "evidence": "synthetic",
+      "metric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": null },
+      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "courtyard", "tool": "PresentMon 2.3.0" },
+      "guardrails": [],
+      "runs": [["p1", "A", 80], ["p1", "B", 84], ["p2", "A", 82], ["p2", "B", 85]],
+      "expect": { "decision": "insufficient-evidence", "reason": "no-margin" }
+    },
+    {
+      "name": "a declared package difference stays comparable and is reported",
+      "evidence": "synthetic",
+      "metric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 2 },
+      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "courtyard", "tool": "PresentMon 2.3.0", "hardware.gpu": "Fixture GPU A" },
+      "scope": "package",
+      "declared": ["hardware.gpu"],
+      "guardrails": [],
+      "runs": [
+        ["p1", "A", 60], ["p1", "B", 80, { "hardware.gpu": "Fixture GPU B" }],
+        ["p2", "A", 61], ["p2", "B", 81, { "hardware.gpu": "Fixture GPU B" }]
+      ],
+      "expect": {
+        "decision": "improvement",
+        "reason": "interval-above-margin",
+        "declared": ["hardware.gpu"],
+        "delta": { "n": 2, "mean": 20, "median": 20, "sd": 0, "min": 20, "max": 20 }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "a declared difference needs package scope",
+      "patch": { "comparisonScope": "single-change", "declaredChanges": ["hardware.gpu"] },
+      "error": "comparisonScope"
+    },
+    {
+      "name": "a declared difference outside the package allowlist is refused",
+      "patch": { "comparisonScope": "package", "declaredChanges": ["scene"] },
+      "error": "not an allowed package change"
+    },
+    {
+      "name": "a non-numeric metric value is refused",
+      "runs": [["p1", "A", "eighty"], ["p1", "B", 84]],
+      "error": "non-numeric"
+    }
+  ]
+}

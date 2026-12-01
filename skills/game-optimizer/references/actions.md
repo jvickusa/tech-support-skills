@@ -3,6 +3,10 @@
 | Finding | Candidate experiment | Tradeoff / rollback |
 | --- | --- | --- |
 | GPU throughput constraint | One render-scale, ray-tracing or GPU-heavy setting reduction | Image quality; restore exact original value |
+| Unproven system-level gaming claims (Game Mode, capture scheduling) | One restart-scoped Windows setting A/B with matched reboot blocks | Restart/disruption; record prior state; benefit is not guaranteed on every build |
+| Windowed or borderless presentation suspected | Compare fullscreen and the game's documented windowed mode | Alt-tab behaviour, HDR and VRR support; restore the prior mode |
+| Recording or overlay correlates with pacing loss | One capture-path stage: overlay open, then preview, then recording | Lost recording or session; disable only the tested stage |
+| Game advertises a low-latency mode | Compare the game's own supported mode on and off | Visual/tearing/CPU tradeoff; restore the prior value |
 | CPU/game-thread constraint | One supported crowd/simulation/view-distance setting | World detail; restore value; lowering resolution may not help |
 | Unstable pacing above sustainable rate | Supported game FPS cap | Peak FPS/latency; save original cap; check VRR/display range |
 | VRAM pressure with correlated stalls | One texture-quality reduction | Detail; confirm actual pressure and repeat scene |
@@ -13,7 +17,9 @@
 | Local wireless/path impairment | Ethernet/location or authorized VPN comparison | Connectivity/remote access; preserve recovery path and prior connection |
 | External/game-region impairment | Documented region selection or evidence handoff | Matchmaking/ping tradeoff; no local tweak fixes an ISP route |
 
-Frame generation/upscaling may change visual quality, latency and displayed FPS; report these separately. No universal “best” VSync/VRR/driver settings. Do not disable all overlays: test only an identified compatible candidate. Cooling/power evidence supports practical supported cooling/AC checks, not undocumented fan/clock controls or automatic hardware disassembly.
+Frame generation/upscaling may change visual quality, latency and displayed FPS; report these separately. No universal “best” VSync/VRR/driver settings. See [graphics trials](graphics.md) and [display trials](display.md) for how to isolate them.
+
+Windows Game Mode and hardware-accelerated GPU scheduling are documented, supported toggles whose effect is workload- and build-dependent. Treat them as restart-scoped experiments: reboot symmetrically, use blocks, and report the build. Do not present them as a guaranteed gain, and do not reach for registry values, service disabling or "ultimate performance" schemes when the supported toggle is what was researched. Do not disable all overlays: test only an identified compatible candidate. Cooling/power evidence supports practical supported cooling/AC checks, not undocumented fan/clock controls or automatic hardware disassembly.
 
 Windows power plan: read `powercfg /getactivescheme` and `/list`; if evidence justifies and approval covers it, use `/setactive` with an existing selected GUID. Rollback uses saved original GUID. Never assume High Performance helps a thermally constrained laptop.
 
