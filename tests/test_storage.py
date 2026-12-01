@@ -30,6 +30,70 @@ def sample():
     }
 
 
+class VolumeAccounting(unittest.TestCase):
+    def observation(self, free="3 GB", later=False):
+        return {
+            "platform": "windows", "source": "illustrative",
+            "observed_at": f"2026-11-30T00:00:0{int(later)}Z",
+            "volume_id": "demo", "scope_id": "whole-volume",
+            "metric": "filesystem-total-free", "capacity": None,
+            "free": free, "limitations": ["illustrative"],
+        }
+
+    def request(self):
+        return {"schema_version": 1, "before": self.observation(),
+                "after": self.observation("2 GB", later=True), "required": "6 GB", "estimate": "4 GB"}
+
+    def run_cli(self, payload):
+        return subprocess.run([sys.executable, SCRIPT, "account"], input=payload, capture_output=True,
+                              timeout=15)
+
+    def test_shared_golden_cases(self):
+        fixture = Path(__file__).with_name("fixtures") / "storage-accounting.json"
+        golden = json.loads(fixture.read_text(encoding="utf-8"))
+        for row in golden["cases"]:
+            with self.subTest(name=row["name"]):
+                request = self.request()
+                request.update(before=self.observation(row["before"]),
+                               after=self.observation(row["after"], later=True) if row["matched"] else None,
+                               required=row["required"])
+                result = storage.account(request)
+                self.assertEqual(result["before_shortfall_bytes"], row["beforeShortfall"])
+                self.assertEqual(result["after_shortfall_bytes"], row["afterShortfall"])
+                self.assertEqual(result["observed_free_byte_delta"], row["delta"])
+                self.assertEqual(result["estimated_recoverable_bytes"], "4000000000")
+        for value in golden["invalid"]:
+            with self.subTest(value=value), self.assertRaises(storage.Unavailable):
+                storage.amount(value)
+
+    def test_refuses_incompatible_observations(self):
+        for key, value in (("volume_id", "other"), ("scope_id", "other"),
+                           ("metric", "filesystem-available"), ("source", "manual"),
+                           ("platform", "linux"), ("capacity", "1 B"),
+                           ("observed_at", "2026-11-30T00:00:00Z")):
+            with self.subTest(key=key), self.assertRaises(storage.Unavailable):
+                request = self.request()
+                request["after"][key] = value
+                storage.account(request)
+
+    def test_cli_returns_aggregate_and_rejects_bad_input(self):
+        request = self.request()
+        request["before"]["capacity"] = "8 GB"
+        request["after"]["capacity"] = "10 GB"
+        proc = self.run_cli(json.dumps(request).encode("ascii"))
+        self.assertEqual(proc.returncode, 0)
+        result = json.loads(proc.stdout)
+        self.assertEqual(result["observed_free_byte_delta"], "-1000000000")
+        self.assertEqual(result["capacity_byte_delta"], "2000000000")
+        for private_key in ("scope_id", "volume_id"):
+            self.assertNotIn(private_key, result)
+        for payload in (b'{"x": 0, "x": 1}', b" " * 16_385, b'{"before": []}', b"\xff"):
+            with self.subTest(size=len(payload)):
+                proc = self.run_cli(payload)
+                self.assertEqual(proc.returncode, 2)
+                self.assertEqual(json.loads(proc.stdout)["status"], "unavailable")
+
+
 class Snapshots(unittest.TestCase):
     def test_signed_observation_and_partial(self):
         before = storage.validate_snapshot(sample())

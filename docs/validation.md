@@ -106,6 +106,10 @@ Coverage is limited to one English-counter Windows 11 host. Localized or managed
 
 ## Windows and developer storage reference expansion, November 30, 2026
 
+The follow-up candidate adds local JSON accounting and a bounded Windows volume baseline. On a regular-user Windows PowerShell 5.1 session, two samples of one NTFS fixed partition-backed volume agreed on identity and capacity. The accounting CLI matched the independent signed subtraction and shortfall calculations. Colon-suffixed, UNC, and unassigned drive input returned unavailable. No directories were traversed and no cleanup ran. This validates that tested configuration. Other filesystems, unusual mount and provider configurations, quota readings, and race behavior beyond the identity recheck lack native coverage.
+
+The browser and Python share equivalent golden cases for unit conversion, half-byte rounding, large exact byte values, unknowns, mismatch handling and signed change. Python also checks incompatible identity, scope, metric and source, timestamp order, capacity changes and bounded malformed input. The existing ext4 inventory and snapshot reader remain Linux-specific.
+
 The Windows reference covers AppData ownership, allocation versus volume counters, after-action retention, Windows Update and OneDrive. The app reference covers configured manager caches, Docker endpoint and builder ownership, and WSL guest versus host readings. The report reference adds a decimal-GB illustrative worksheet matched to the website example. The existing approval and offline report contracts apply.
 
 Windows Python 3.14 ran 47 tests with 8 platform-specific skips. Five Node TURN tests and upstream `skills-ref validate` passed. The Linux ext4 inventory and comparison code and fixtures are untouched. The running WSL environment lacked Python for the native ext4 fixture run. The extension is reference-based. A native Windows scanner, live Docker and WSL reclamation, cloud/update cleanup effects and native cross-platform manager checks need their own validation. Neither generic disk compaction nor automatic container or volume deletion is part of this package.

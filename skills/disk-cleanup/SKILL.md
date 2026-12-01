@@ -2,7 +2,7 @@
 name: disk-cleanup
 description: Investigate low disk space on Windows, macOS or GNU/Linux, identify safe cleanup candidates, and verify observed free-space changes. Use when a disk, update, install, game, or project runs out of space. Start read-only and ask for approval before any destructive change.
 license: MIT
-compatibility: Guided native tools on Windows 11, macOS and GNU/Linux. Optional inventory and comparison require Python 3.10+ and a supported Linux ext4 root mount.
+compatibility: Guided tools on Windows 11, macOS and GNU/Linux. Portable accounting requires Python 3.10+. Optional Windows baselines require the Storage PowerShell module. Inventory and snapshot comparison require Linux ext4.
 ---
 
 # Disk cleanup
@@ -14,4 +14,4 @@ compatibility: Guided native tools on Windows 11, macOS and GNU/Linux. Optional 
 5. **Execute.** Revalidate target identity, current app context, scope and preview immediately before an approved action. Guide the user in the supported UI. Stop on ambiguity, changed state, failure or partial action. Never escalate, install tools, use blanket deletion, empty Trash/Recycle Bin automatically, or automate deletion of backups, containers, disk images or personal files.
 6. **Verify.** Record the operation's actual outcome, recheck the same volume and report the signed free-space change separately from any estimate. Account for concurrent activity and ask whether the blocked task now works. For an offline report, load [report instructions](references/report.md).
 
-Optional Linux commands and their limits are in the [Linux reference](references/linux.md). The skill works independently of any website.
+Use the optional volume baseline in the [Windows reference](references/windows.md) or portable accounting command in the [report reference](references/report.md) for local evidence. The [Linux reference](references/linux.md) covers the separate ext4 inventory and snapshot comparison. The skill works independently of any website.

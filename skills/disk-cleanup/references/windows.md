@@ -8,6 +8,16 @@ Get-Volume -DriveLetter C | Select-Object DriveLetter, FileSystem, Size, SizeRem
 
 Match computer, volume identity and free-space metric. Record observation times and background activity. A drive letter can be reassigned. If the old reading is absent, record unavailable and establish a baseline for the next action. Save the operation outcome separately from the signed after-minus-before delta.
 
+## Collect one volume baseline
+
+From the installed disk-cleanup skill directory, after confirming the local volume with the user, run in regular Windows PowerShell with the Windows Storage module available:
+
+```powershell
+powershell.exe -NoProfile -File .\scripts\volume-baseline.ps1 -DriveLetter C
+```
+
+Substitute the one approved drive letter without a colon. This uses the Storage provider’s partition and volume metadata. It accepts only a recognized fixed partition-backed volume and requires a matching letter, volume GUID and filesystem. It emits UTC time, an opaque volume identity, whole-volume capacity and `SizeRemaining` counters in bytes, and limitations. It does not measure caller quota or scan files. The lookup is non-atomic. Keep the identity and raw output local. If the command returns unavailable or local policy prevents execution, use the manual view and record its metric. Do not elevate or change execution policy. Repeat the collection for a follow-up only after verifying the same computer and volume. [Get-Partition](https://learn.microsoft.com/en-us/powershell/module/storage/get-partition) · [Get-Volume](https://learn.microsoft.com/en-us/powershell/module/storage/get-volume)
+
 ## Classify the owner
 
 - **Recognized personal folder.** Sort its immediate files by Size in Explorer’s Details view. Check an individual local file’s Properties for Size and Size on disk. Skip junctions, other reparse points, online-only placeholders, denied locations and other users. Report omissions. Do not open files just to obtain allocation.

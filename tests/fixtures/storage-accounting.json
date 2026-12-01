@@ -1,0 +1,86 @@
+{
+  "cases": [
+    {
+      "name": "illustrative decimal GB",
+      "before": "3 GB",
+      "after": "5.5 GB",
+      "required": "6 GB",
+      "matched": true,
+      "beforeShortfall": "3000000000",
+      "afterShortfall": "500000000",
+      "delta": "2500000000"
+    },
+    {
+      "name": "binary units and rounding",
+      "before": "0.5 KiB",
+      "after": "0.0625 KiB",
+      "required": "1.000001 KiB",
+      "matched": true,
+      "beforeShortfall": "512",
+      "afterShortfall": "960",
+      "delta": "-448"
+    },
+    {
+      "name": "half-byte rounds up",
+      "before": "0.0625 KB",
+      "after": "0",
+      "required": "0.064 KB",
+      "matched": true,
+      "beforeShortfall": "1",
+      "afterShortfall": "64",
+      "delta": "-63"
+    },
+    {
+      "name": "beyond safe integer",
+      "before": "9007199254740993",
+      "after": "9007199254740994 B",
+      "required": null,
+      "matched": true,
+      "beforeShortfall": null,
+      "afterShortfall": null,
+      "delta": "1"
+    },
+    {
+      "name": "unmatched follow-up",
+      "before": "2 GiB",
+      "after": "1 GiB",
+      "required": "1000 MB",
+      "matched": false,
+      "beforeShortfall": "0",
+      "afterShortfall": null,
+      "delta": null
+    },
+    {
+      "name": "unknown before",
+      "before": null,
+      "after": "0 TB",
+      "required": "1 TiB",
+      "matched": true,
+      "beforeShortfall": null,
+      "afterShortfall": "1099511627776",
+      "delta": null
+    },
+    {
+      "name": "zero is known",
+      "before": "0",
+      "after": "0",
+      "required": "0",
+      "matched": true,
+      "beforeShortfall": "0",
+      "afterShortfall": "0",
+      "delta": "0"
+    }
+  ],
+  "invalid": [
+    "1e3",
+    "3.14",
+    "-1",
+    "1,000",
+    "<script>",
+    "1111111111111111111111111",
+    "1.0000001 GB",
+    "1 PB",
+    "0.0 B",
+    "1000000000000 TB"
+  ]
+}

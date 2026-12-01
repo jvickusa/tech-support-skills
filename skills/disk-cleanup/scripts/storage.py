@@ -1,4 +1,4 @@
-"""Bounded Linux metadata inventory and private snapshot comparison."""
+"""Bounded Linux inventory, private snapshot comparison and portable volume accounting."""
 import argparse
 from array import array
 from collections import Counter
@@ -25,6 +25,13 @@ MAX_ENTRIES = 250_000
 MAX_RESULTS = 100
 MAX_DEPTH = 64
 MAX_NUMBER = 2**63 - 1
+MAX_ACCOUNT_BYTES = 16 * 1024
+MAX_AMOUNT = 10**24 - 1
+UNITS = {"": 1, "b": 1, **{f"{p}b": 1000**i for i, p in enumerate("kmgt", 1)},
+         **{f"{p}ib": 1024**i for i, p in enumerate("kmgt", 1)}}
+METRICS = ("windows-storage-size-remaining", "filesystem-available", "filesystem-total-free")
+OBSERVATION_KEYS = {"platform", "source", "observed_at", "volume_id", "scope_id",
+                    "metric", "capacity", "free", "limitations"}
 LOCAL = {"ext4"}
 PROTECTED_TOP = {
     "bin", "boot", "dev", "etc", "lib", "lib32", "lib64", "libx32", "proc",
@@ -472,6 +479,98 @@ def compare(before, after):
     }
 
 
+def amount(value):
+    if value is None:
+        return None
+    if not isinstance(value, str) or len(value) > 40:
+        raise Unavailable("invalid_storage_amount")
+    parts = re.fullmatch(r"([0-9]{1,24})(?:\.([0-9]{1,6}))? ?([A-Za-z]{0,3})", value.strip())
+    if not parts:
+        raise Unavailable("invalid_storage_amount")
+    whole, fraction, unit = parts.groups()
+    factor = UNITS.get(unit.lower())
+    if factor is None or (fraction and factor == 1):
+        raise Unavailable("invalid_storage_amount")
+    fraction = fraction or ""
+    scale = 10**len(fraction)
+    result = (int(whole + fraction) * factor + scale // 2) // scale
+    if result > MAX_AMOUNT:
+        raise Unavailable("invalid_storage_amount")
+    return result
+
+
+def observation(data):
+    if not isinstance(data, dict) or set(data) != OBSERVATION_KEYS:
+        raise Unavailable("invalid_volume_observation")
+    platform, metric, source = (data[key] for key in ("platform", "metric", "source"))
+    if (platform not in ("windows", "linux", "macos") or metric not in METRICS
+            or (metric == METRICS[0] and platform != "windows")
+            or source not in ("manual", "windows-storage", "illustrative")
+            or (source == "windows-storage" and (platform, metric) != ("windows", METRICS[0]))):
+        raise Unavailable("invalid_volume_metric_or_source")
+    if not all(isinstance(data[key], str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", data[key])
+               for key in ("volume_id", "scope_id")):
+        raise Unavailable("invalid_volume_or_scope_identity")
+    stamp, limitations = data["observed_at"], data["limitations"]
+    if not isinstance(stamp, str) or not re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z", stamp):
+        raise Unavailable("invalid_volume_observation_time")
+    if (not isinstance(limitations, list) or len(limitations) > 8
+            or not all(isinstance(note, str) and re.fullmatch(r"[a-z0-9_]{1,48}", note)
+                       for note in limitations)):
+        raise Unavailable("invalid_volume_observation_limitations")
+    capacity, free = amount(data["capacity"]), amount(data["free"])
+    if capacity == 0 or (capacity is not None and free is not None and free > capacity):
+        raise Unavailable("invalid_volume_counters")
+    return datetime.fromisoformat(stamp[:-1] + "+00:00"), capacity, free
+
+
+def account(data):
+    if (not isinstance(data, dict) or set(data) != {"schema_version", "before", "after", "required", "estimate"}
+            or not bounded(data["schema_version"], SCHEMA) or data["schema_version"] != SCHEMA):
+        raise Unavailable("invalid_accounting_request")
+    before, after = data["before"], data["after"]
+    before_time, before_capacity, before_free = observation(before)
+    after_capacity = after_free = None
+    if after is not None:
+        after_time, after_capacity, after_free = observation(after)
+        if any(before[key] != after[key] for key in ("platform", "source", "metric", "volume_id", "scope_id")):
+            raise Unavailable("volume_metric_scope_or_source_mismatch")
+        if after_time <= before_time:
+            raise Unavailable("volume_observations_out_of_order")
+    required, estimate = amount(data["required"]), amount(data["estimate"])
+
+    def as_bytes(value):
+        return str(value) if value is not None else None
+
+    def shortfall(free):
+        return max(0, required - free) if free is not None and required is not None else None
+
+    def difference(first, second):
+        return second - first if first is not None and second is not None else None
+
+    return {
+        "schema_version": SCHEMA, "operation": "account", "status": "complete",
+        "platform": before["platform"], "metric": before["metric"], "source": before["source"],
+        "before_at": before["observed_at"], "after_at": after["observed_at"] if after is not None else None,
+        "before_capacity_bytes": as_bytes(before_capacity), "after_capacity_bytes": as_bytes(after_capacity),
+        "capacity_byte_delta": as_bytes(difference(before_capacity, after_capacity)),
+        "before_free_bytes": as_bytes(before_free), "after_free_bytes": as_bytes(after_free),
+        "required_free_bytes": as_bytes(required), "estimated_recoverable_bytes": as_bytes(estimate),
+        "before_shortfall_bytes": as_bytes(shortfall(before_free)), "after_shortfall_bytes": as_bytes(shortfall(after_free)),
+        "observed_free_byte_delta": as_bytes(difference(before_free, after_free)),
+        "limitations": ["supplied_observation_origin_unverified", "net_change_includes_other_activity",
+                        "review_capacity_changes_before_attributing_recovery"],
+    }
+
+
+def read_account():
+    raw = sys.stdin.buffer.read(MAX_ACCOUNT_BYTES + 1)
+    if len(raw) > MAX_ACCOUNT_BYTES:
+        raise Unavailable("accounting_input_limit")
+    return account(json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_keys))
+
+
 class JsonParser(argparse.ArgumentParser):
     def error(self, message):
         raise Unavailable("invalid_arguments")
@@ -496,14 +595,18 @@ def main():
         comparison = commands.add_parser("compare")
         comparison.add_argument("--before", required=True)
         comparison.add_argument("--after", required=True)
+        commands.add_parser("account", help="Compare bounded volume observations provided as JSON on stdin.")
         args = parser.parse_args()
         operation = args.operation
-        if not sys.platform.startswith("linux"):
-            raise Unavailable("use_guided_native_tools_on_this_platform")
-        if os.getuid() == 0 or os.geteuid() != os.getuid():
-            raise Unavailable("run_as_regular_user")
-        result = inventory(args) if operation == "inventory" else compare(
-            read_snapshot(args.before), read_snapshot(args.after))
+        if operation == "account":
+            result = read_account()
+        else:
+            if not sys.platform.startswith("linux"):
+                raise Unavailable("use_guided_native_tools_on_this_platform")
+            if os.getuid() == 0 or os.geteuid() != os.getuid():
+                raise Unavailable("run_as_regular_user")
+            result = inventory(args) if operation == "inventory" else compare(
+                read_snapshot(args.before), read_snapshot(args.after))
     except Unavailable as error:
         result = {"schema_version": SCHEMA, "operation": operation, "status": "unavailable", "reason": str(error)}
     except (OSError, ValueError, OverflowError, RecursionError, KeyboardInterrupt):
