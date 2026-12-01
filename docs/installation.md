@@ -60,7 +60,11 @@ python scripts/check-install.py
 python scripts/check-install.py --json --folder C:/Support --home C:/Users/me
 ```
 
-It reports missing `SKILL.md`, a missing references folder, a missing licence, nested copies, frontmatter name mismatches and duplicate copies across scopes. It does not search the drive, follow symlinks out of a skill folder, contact the network or change anything. Exit status is 0 for a completed check with no findings, 1 when a folder needs attention, and 2 for invalid arguments. Python is optional and is used only for this check.
+It reports missing or malformed required metadata (a `name` matching the folder, a `description`), a missing references folder, a missing licence, nested copies, and same-agent copies in two scopes. A skill present for two different agents is reported as reuse rather than an error, because the compatibility folders are legitimate.
+
+It never follows a symbolic link, junction or reparse point. A linked root, a linked skill folder, a linked file inside a skill and a broken link are each reported with their target and left uninspected, so a link is never counted as a clean install. Unreadable locations are reported instead of being skipped. It does not search the drive, contact the network or change anything. Exit status is 0 for a completed check with no findings, 1 when a folder needs attention or every documented location is unreadable, and 2 for invalid arguments.
+
+The limits matter: it checks documented locations only, it inspects files rather than validating the whole package, and it cannot prove that an agent loaded a skill. A file that changes between the inspection and the agent reading it is outside what this check can see. Python is optional and is used only for this check.
 
 ### Update one skill
 

@@ -131,3 +131,11 @@ This candidate adds the shared [before your first check](onboarding.md) contract
 The checker has deterministic fixtures only: complete and personal installs, missing `SKILL.md`, missing licence, nested copies, name mismatch, duplicate copies across scopes, an unreleased skill name, a JSON shape check, a path outside the documented roots that must not be read, and invalid arguments. No assertion here establishes real agent discovery, module loading or permission behaviour.
 
 Not performed: a graphical Codex installation, Claude Code desktop, OpenCode v2 or Gemini CLI activation; any model call; any provider data-handling verification; any denial or cancellation test against a real agent. The site guides that describe those journeys are reference-based and say so in their frontmatter.
+
+## Install checker hardening, December 1, 2026
+
+The read-only checker now reports an explicit status (`inspection-completed`, `none-found`, `unavailable`), validates the required `name` and `description` frontmatter fields, distinguishes same-agent scope conflicts from cross-agent reuse, and never follows a link. Linked roots, linked skill folders, links inside a skill and broken links are reported with their target and left uninspected; unreadable locations are reported rather than treated as absent. 21 unittest cases pass on Windows Python 3.14, including disposable NTFS junctions for a linked skill folder, a linked root, a linked `references` folder and a broken link created by removing the target. The remaining `tests/test_install_check.py` cases cover missing or malformed metadata, nested copies, duplicates, unrelated folders, a path outside the documented roots, status transitions, JSON shape and invalid arguments.
+
+The real run on this machine still reports no released-skill folder in the documented locations and counts unrelated installed skills without reading them.
+
+Not established: no native installation for any agent, no discovery or permission enforcement, no macOS or Linux link fixtures in this run, and no test of a path that changes between the inspection and the agent reading it. The checker remains a file inspection, not package validation.
