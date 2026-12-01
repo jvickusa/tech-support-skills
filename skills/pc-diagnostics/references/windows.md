@@ -5,6 +5,8 @@
 3. For low overall CPU, right-click the **Performance → CPU** graph and choose **Change graph to → Logical processors**. Check whether a logical processor stays busy during the delay. For a laptop that slows only on battery, compare the same task with its usual supported charger and record the power source.
 4. For a delay at startup, time sign-in to usable desktop and then app launch to ready. **Task Manager → Startup apps** lists apps and their reported startup impact. An app can appear there without explaining the observed delay. For a recent regression, record **Settings → Windows Update → Update history** entries and dates. Leave settings in place while gathering evidence.
 
+For an unexpected restart, stop screen, app crash or hang, switch to the [incident timeline](incidents.md). It also covers explicit startup milestones, after-update comparisons and sleep/wake uncertainty.
+
 If the companion skill is absent, compare these cases manually:
 
 - **Game only.** Repeat the same scene and look at frame times and the game's latency indicators separately. Keep game settings fixed.
