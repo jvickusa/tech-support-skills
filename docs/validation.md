@@ -116,6 +116,8 @@ Windows Python 3.14 ran 47 tests with 8 platform-specific skips. Five Node TURN 
 
 ## Windows incident event collection
 
+The initial collector candidate was `415c6f5402d141d6a2a4d46353a1a2b87559b6b6`. Independent review approved the revised candidate `540cbc19b5641b6e6811b6e484c94152b3c12662`. The revision added local application correlation and made the worker entry point internal. The observations below distinguish the initial capture from the native follow-up.
+
 Windows 11 Home x64 build 26200, standard-user local session, Windows PowerShell 5.1.26100.9818 and PowerShell 7.6.9. Both shells ran the fixed-profile collector against existing logs only. A six-minute window around an existing Kernel-Power 41 found three lifecycle rows and the selected Event 41. Its normalized BugcheckCode matched the named field independently read from the same native record. Both shells checked UTC order and bounds, returned no matches for an empty future App window, and retained 40 application records with capped status for a fixed 24-hour window. Both observed Windows Update rows. The Diagnostics-Performance log metadata was denied and surfaced as access-denied. Installed provider descriptions identified Boot Duration in milliseconds for Event 100 versions 1 and 2. No Event 100 payload was verified.
 
 Synthetic fixtures cover provider and channel collision, version changes, missing or malformed values, decimal zero, unsigned overflow, allowlisted exception and WER fields, exact time bounds, explicit DST offsets, XML rejection, privacy and error mapping. The existing capture fixtures exercise deadline and partial-row handling. Windows Python discovery passed 42 of 50 tests with eight Linux-only skips. All five Node TURN tests passed.
