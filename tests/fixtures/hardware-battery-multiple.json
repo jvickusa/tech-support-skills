@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "kind": "hardware",
+  "section": "battery",
+  "status": "partial",
+  "evidenceSource": "synthetic",
+  "capturedAtUtc": "2026-01-01T00:00:00.0000000Z",
+  "windowsBuild": 26200,
+  "collectorVersion": "2.0",
+  "elevated": false,
+  "observations": [
+    { "id": "battery-0-chargeRemaining", "device": "battery-0", "sensor": "chargeRemaining", "kind": "state_of_charge", "unit": "percent", "value": 87, "availability": "observed", "source": "Win32_Battery" },
+    { "id": "battery-0-designCapacity", "device": "battery-0", "sensor": "designCapacity", "kind": "capacity", "unit": "mWh", "value": 61300, "availability": "observed", "source": "Win32_Battery" },
+    { "id": "battery-0-fullChargeCapacity", "device": "battery-0", "sensor": "fullChargeCapacity", "kind": "capacity", "unit": "mWh", "value": 45200, "availability": "observed", "source": "Win32_Battery" },
+    { "id": "battery-1-chargeRemaining", "device": "battery-1", "sensor": "chargeRemaining", "kind": "state_of_charge", "unit": "percent", "value": 12, "availability": "observed", "source": "Win32_Battery" },
+    { "id": "battery-1-designCapacity", "device": "battery-1", "sensor": "designCapacity", "kind": "capacity", "unit": "mWh", "value": 24000, "availability": "observed", "source": "Win32_Battery" },
+    { "id": "battery-1-fullChargeCapacity", "device": "battery-1", "sensor": "fullChargeCapacity", "kind": "capacity", "unit": "mWh", "value": null, "availability": "unavailable", "source": "Win32_Battery" },
+    { "id": "battery-2-designCapacity", "device": "battery-2", "sensor": "designCapacity", "kind": "capacity", "unit": "mWh", "value": null, "availability": "unsupported", "source": "Win32_Battery", "note": "Zero sentinel reported by the provider." },
+    { "id": "battery-2-fullChargeCapacity", "device": "battery-2", "sensor": "fullChargeCapacity", "kind": "capacity", "unit": "mWh", "value": null, "availability": "unsupported", "source": "Win32_Battery", "note": "Zero sentinel reported by the provider." }
+  ],
+  "notes": [
+    "Synthetic three-battery fixture: one complete pair, one missing a figure, one reporting the zero sentinel."
+  ]
+}

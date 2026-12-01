@@ -1,0 +1,67 @@
+{
+  "note": "Synthetic provider-shaped rows. The collector parses these exactly as it parses provider output; nothing here describes a real machine.",
+  "adapters": [
+    { "Name": "Fixture Graphics", "DriverVersion": "32.0.16.1656", "Status": "OK" },
+    { "Name": "", "DriverVersion": null, "Status": "OK" }
+  ],
+  "disks": [
+    {
+      "DeviceId": "0",
+      "FriendlyName": "Fixture SSD 2TB",
+      "SerialNumber": "FIXTURE-0001",
+      "MediaType": "SSD",
+      "BusType": "NVMe",
+      "Size": 2048408248320,
+      "HealthStatus": "Healthy",
+      "OperationalStatus": "OK",
+      "FirmwareVersion": "1.c.P.65"
+    },
+    {
+      "DeviceId": "1",
+      "FriendlyName": "Fixture HDD 4TB",
+      "SerialNumber": "FIXTURE-0002",
+      "MediaType": "HDD",
+      "BusType": "SATA",
+      "Size": 4000787030016,
+      "HealthStatus": null,
+      "OperationalStatus": "OK",
+      "FirmwareVersion": null
+    }
+  ],
+  "reliability": {
+    "Wear": 0,
+    "Temperature": 41,
+    "ReadErrorsTotal": null,
+    "ReadErrorsUncorrected": null,
+    "WriteErrorsTotal": 7,
+    "WriteErrorsUncorrected": 0,
+    "PowerOnHours": 1204,
+    "StartStopCycleCount": 88,
+    "LoadUnloadCycleCount": 91
+  },
+  "batteries": [
+    {
+      "EstimatedChargeRemaining": 87,
+      "BatteryStatus": 2,
+      "DesignCapacity": 61300,
+      "FullChargeCapacity": 45200,
+      "DesignVoltage": 11550
+    },
+    {
+      "EstimatedChargeRemaining": 0,
+      "BatteryStatus": 1,
+      "DesignCapacity": 0,
+      "FullChargeCapacity": 0,
+      "DesignVoltage": 11400
+    }
+  ],
+  "zones": [
+    { "InstanceName": "ACPI\\ThermalZone\\TZ00", "CurrentTemperature": 2982 },
+    { "InstanceName": "ACPI\\ThermalZone\\TZ01", "CurrentTemperature": 0 }
+  ],
+  "gpuLines": [
+    "2026/01/01 12:00:00.000, 0, Example GPU, 610.1, 61, N/A, 99, 1800, 145.20, 300.00",
+    "2026/01/01 12:00:01.000, 1, <script>alert(1)</script>, 610.1, [Not Supported], N/A, hot, 900, 22.50, 75.00",
+    "2026/01/01 12:00:02.000, 0, Only Three Columns"
+  ]
+}

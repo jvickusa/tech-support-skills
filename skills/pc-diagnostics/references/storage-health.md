@@ -19,17 +19,22 @@ If you cannot establish which device a counter belongs to, do not attribute it a
 ## Native Windows views
 
 ```powershell
-Get-PhysicalDisk | Select-Object DeviceId,FriendlyName,MediaType,BusType,HealthStatus,OperationalStatus,Size
-Get-PhysicalDisk -DeviceNumber 0 | Get-StorageReliabilityCounter
+Get-PhysicalDisk | Select-Object DeviceId,FriendlyName,SerialNumber,Model,MediaType,BusType,HealthStatus,Size
+Get-PhysicalDisk -SerialNumber "<serial from the list>" | Get-StorageReliabilityCounter
 ```
 
 The first query needs no elevation and reports what the storage provider knows. The second commonly requires an elevated session; on a standard-user session it returns an access-denied CIM error. That outcome is `permission_denied`, not zero and not healthy.
 
-Three rules for the output:
+Select the device by a property you can confirm, such as its serial number, and pass that single object to the counter query. `-SerialNumber`, `-FriendlyName` and `-Model` are the documented selection parameters. `Get-PhysicalDisk` has **no documented `-DeviceNumber` parameter**, so a command built on one depends on a provider accident rather than a supported interface.
+
+Query one identified, authorised device. Do not loop detailed counters over every attached disk: a counter query can wake a sleeping disk or block behind a failing controller.
+
+Four rules for the output:
 
 - A blank field is unavailable. Only a supplied zero is a reading.
 - `Healthy` means no reported threshold failure, not a scan result and not a prediction.
-- Do not join a disk number to a physical disk identifier without confirming the mapping.
+- The provider's `DeviceId` is not the Windows disk number from `Get-Disk`. Do not join the two views without confirming the mapping.
+- The provider status is not the drive's own health log. For NVMe and ATA indicators, see the route below.
 
 ## NVMe health fields
 
@@ -44,6 +49,23 @@ Three rules for the output:
 | Unsafe Shutdowns | Improper shutdown history | Proof of a power fault |
 
 Decode the critical warning as separate conditions and report the raw mask alongside the decoded bits. Never compute "remaining life" as 100 minus Percentage Used without labelling it a display transformation.
+
+## Reading the drive's own health on Windows
+
+The provider status above is a threshold result. The controller's own log needs a tool that talks to the device:
+
+- **The maker's own utility** where one exists for the exact model: Samsung Magician, Crucial Storage Executive, Western Digital Dashboard, Kingston SSD Manager, SK hynix Drive Manager, Seagate SeaTools. Use the read-only health or SMART view only. Do not start a self-test, firmware update, secure erase or optimise job to inspect health.
+- **smartmontools** (`smartctl`), which reads both NVMe and ATA. Install the Windows build, then identify the device before querying it:
+
+```powershell
+smartctl --scan
+smartctl -a /dev/sda
+smartctl -x /dev/nvme0
+```
+
+`--scan` prints each device path with a guessed type. On Windows `/dev/sda` is an alias for `\\.\PhysicalDrive0`, and NVMe devices appear as `/dev/nvme0` and similar; use the path for the reader's own drive. `-a` reads identity, health, attributes and the error log, and `-x` adds extended logs. Neither runs a test. `-t short` and `-t long` are the self-test flags, and they are what to avoid on a suspect device. ATA pass-through usually needs an elevated shell; an access-denied result is a permission boundary, not a health reading.
+
+`smartctl`'s exit status is a bit mask, so a non-zero exit can carry valid output. Keep "command failed" and "drive reported a condition" separate.
 
 ## ATA SMART attributes
 
@@ -91,7 +113,7 @@ No default `chkdsk /r`, `fsck` repair, Disk Utility First Aid, `badblocks`, vend
 
 ## Optional local collection
 
-`scripts/collect-hardware.ps1 -Section Storage -Preview` lists the exact bounded queries. Without elevation it reports the reliability counters as `permission_denied`; with an approved elevated session it emits the counters it can read. It never runs a self-test, never writes to the device and never changes a setting.
+`scripts/collect-hardware.ps1 -Section Storage -Preview` lists the exact bounded queries, the time budget and the device caps. It lists device identity only; detailed counters are read only for the one device named with `-DiskSerialNumber` or `-DiskFriendlyName`, so an unqualified run reports the counters as `unavailable` with a note explaining the missing selection. Without elevation the counters come back `permission_denied`; with an approved elevated session it emits the counters it can read. It never runs a self-test, never writes to the device and never changes a setting.
 
 `scripts/hardware_evidence.py normalize` produces the normalized record and report. Keep serials and paths out of shared summaries.
 

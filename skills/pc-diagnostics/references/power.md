@@ -12,7 +12,9 @@ Stop the diagnostic plan and treat the device as unsafe when the user reports or
 - A charger or connector that becomes painfully hot
 - Hissing, popping, smoke or flame
 
-Do not charge the laptop, do not press on the pack, do not open it and do not attempt a cell repair. Refer to the manufacturer's battery safety process. No measurement in this reference outranks that instruction.
+Smoke, flame, hissing or popping is an emergency, not a support case. Tell the user not to pick the laptop up, not to unplug it, not to carry it outside and not to open it; to move away, avoid the smoke, leave the room, call local emergency services and warn others in the building. Do not ask for a reading from a device in that state.
+
+For a swollen, discoloured or painfully hot device that is not smoking: stop charging it, do not press on the pack, do not remove the battery and do not open it. If it is cool enough to move without handling or squeezing the pack, put it away from anything flammable. Refer to the manufacturer's battery safety process. No measurement in this reference outranks these instructions.
 
 ## Four quantities that get confused
 
@@ -30,16 +32,21 @@ A "wear percentage" is arithmetic on two reported figures. It is not a safety ce
 The retained-capacity figure is:
 
 ```
-retainedPercent = round_half_up(fullChargeCapacity / designCapacity * 100, 1)
+retainedPercent         = round_half_away_from_zero(fullChargeCapacity / designCapacity * 100, 1)
+capacityLostWh          = round_half_away_from_zero(designCapacity - fullChargeCapacity, 2)
+estimatedRuntimeMinutes = round_half_away_from_zero(capacityWh / drawW * 60, 0)
 ```
 
 Rules that keep two implementations comparable:
 
-- Both values must be positive numbers in the same unit. Watt-hours and milliwatt-hours are not interchangeable without conversion.
-- Round half up to one decimal place. Do not truncate, and do not round twice.
+- Both values must be positive finite numbers in the same unit. Watt-hours and milliwatt-hours are not interchangeable without conversion.
+- Round **half away from zero** at the stated places. Ties go away from zero, so `-4.605 Wh` becomes `-4.61 Wh` and never `-4.60 Wh`. Do not truncate, and do not round twice.
 - A missing value stays missing. Never substitute zero, and never infer one value from the other.
-- If the design figure changed between two reports, the two readings are not comparable. Report both rather than a delta.
-- A reading taken well below full charge is not a full charge capacity.
+- `fullChargeCapacity` is the firmware estimate for a full pack. It is not the charge remaining now, and it does not require charging to 100 percent to read.
+- Two readings are comparable only when **each** carries the design figure its own report showed and the two agree. One design value cannot establish that the earlier reading came from the same pack on the same basis. When the design figure changed, report both ratios and no delta.
+- An invalid draw is not an absent draw. Say which one it was.
+
+The same contract is implemented in `scripts/hardware_evidence.py` and in the site calculator. `tests/fixtures/battery-capacity-golden.json` is copied byte for byte into both repositories and pins the rounding, the derived figures, the comparison rules, unit conversion and the invalid cases.
 
 `scripts/hardware_evidence.py capacity --design 61.3 --full 45.2` prints the same figure as the site's calculator, from the shared golden fixture set. Use it when a user has the two numbers but no report file.
 
@@ -55,6 +62,15 @@ Rules that keep two implementations comparable:
 | `powercfg /a` | No | Which sleep states this machine supports |
 
 Preview a battery report with `powercfg /batteryreport /output "$env:TEMP\battery.html"` so the file lands somewhere the user chose. Treat the report as private: it contains machine and usage history.
+
+The analyses differ in what they need:
+
+- `/batteryreport` needs no elevation.
+- `/energy` needs an elevated session and traces a short fixed window, 60 seconds by default. `/duration <seconds>` changes it. Ask for the machine to be idle during the trace, because the analyser reports what it observed. `/output` chooses the file; without it the HTML lands in the current directory.
+- `/sleepstudy` needs an elevated session, writes `sleep-study.html` to the current directory unless `/output` is given, and reports only the sessions the machine logged. An empty study means no recorded standby, not good standby.
+- `/a` and `/lastwake` need no elevation.
+
+Every one of these writes a file that names devices, drivers, services and often the machine. Agree the output location with the user, keep the file local, and remove machine and user names from anything shared.
 
 A failed or empty energy report is not evidence of efficiency. Say which analysis ran and what it covered.
 
@@ -77,7 +93,17 @@ Input power: compare the adapter's rating with what the maker specifies for that
 
 ## Discharge and sleep
 
-An awake idle window is the cheapest separator: charge to full, unplug, leave the lid open, change nothing, and record the time to a ten-point drop. Repeat on another day if possible. Then repeat with the workload the user cares about. The difference is the cost of that workload.
+An awake idle window is the cheapest separator, but it has to be a recorded window rather than an open-ended one:
+
+1. Agree a duration the user can repeat, for example 30 to 45 minutes. Record it before starting.
+2. Record the starting charge percentage, start time, brightness step, open apps, Wi-Fi state, power mode and lid state.
+3. Unplug, change nothing, keep the lid open, and end the window on time even if the level has not moved.
+4. Record the end percentage and end time.
+5. State the gauge resolution. Most laptops report whole percentage points, so one point is the smallest observable change and a two-point drop is not twice as bad as a one-point drop. Never report a precision the gauge cannot produce.
+
+Repeat on another day if possible, then repeat **the same duration** with the workload the user cares about. Comparing a 30-minute idle window with a two-hour workload window confounds the workload with elapsed time.
+
+If an energy figure is wanted, the only honest estimate from these inputs is `percentage points used * fullChargeCapacity / 100`. Label it an estimate built on a coarse gauge and a firmware capacity figure.
 
 Overnight drain is a sleep question. Check which sleep states the machine supports, whether the session was really sleep, and what woke it. A lid closed on a machine that never slept is not a drain fault.
 

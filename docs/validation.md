@@ -183,17 +183,25 @@ Not established by this run: a populated reliability-counter path, any battery c
 
 ### Normalizer
 
-`scripts/hardware_evidence.py` has two subcommands. `normalize` validates the collector schema, preserves availability, flags implausible numeric values without deleting them, derives retained capacity only when both reported capacities are present, and escapes untrusted text exactly once when rendering Markdown. `capacity` prints the retained-capacity figure from two reported values.
+`scripts/hardware_evidence.py` has two subcommands. `normalize` bounds its input to 512 KiB and 512 observations, rejects duplicate JSON keys and duplicate observation ids, requires the declared field types, refuses an availability that disagrees with its value, flags implausible numeric values without deleting them, derives a figure per battery device while naming every device it could not derive, records explicit provenance (`collected`, `synthetic` or `supplied`) and escapes untrusted text exactly once when rendering Markdown, including top-level metadata. `capacity` prints the retained-capacity figure from two reported values and refuses to report a change unless `--earlier-design` is supplied.
 
-The capacity contract is `round_half_up(full / design * 100, 1)`, shared with the site calculator through `tests/fixtures/battery-capacity-golden.json`. Both implementations read the same file.
+The capacity contract is signed and shared with the site calculator through `tests/fixtures/battery-capacity-golden.json`, copied byte for byte into both repositories:
+
+```
+retainedPercent         = round_half_away_from_zero(full / design * 100, 1)
+capacityLostWh          = round_half_away_from_zero(design - full, 2)
+estimatedRuntimeMinutes = round_half_away_from_zero(capacityWh / drawW * 60, 0)
+```
+
+Ties round away from zero in both implementations, so a negative difference such as `-4.605 Wh` becomes `-4.61 Wh` rather than `-4.60 Wh`. The fixture pins rounding at several precisions, retained capacity including values above 100 percent, capacity lost, runtime, five comparison cases covering exact ties, a floating-point boundary, a changed design figure and above-100-percent capacity, milliwatt-hour conversion, and the invalid numeric and malformed text cases.
 
 ### Deterministic verification
 
-`python -m unittest tests.test_hardware_evidence` ran 19 tests on Windows Python 3.14.4: the shared golden cases and invalid cases, half-up rounding, derived capacity in watt-hours, permission-denied preservation, zero retained as an observed reading, missing counter retained as null, unit normalization, machine-without-battery behaviour, hostile device text containment, implausible-value flagging, report limitations, six invalid-document cases and four command-line exit-code cases.
+`python -m unittest tests.test_hardware_evidence` ran 42 tests on Windows Python 3.14.4, and `python -m unittest discover -s tests` ran 124 tests with 11 skips. They cover the shared golden contract in both directions, exact ties and floating-point boundaries, signed negative differences, retained capacity above 100 percent, milliwatt-hour conversion, per-device derivation across three batteries, an unavailable figure and an unsupported sentinel each named rather than dropped, an out-of-range capacity kept out of every derived figure, provenance for synthetic and collected input, hostile text in both a table cell and the top-level metadata, a timeout record, duplicate JSON keys, duplicate observation ids, non-finite JSON numbers, availability/value disagreement, oversized and malformed input, invalid UTF-8, observation and text bounds, and the command-line exit codes and messages.
 
-`powershell -NoProfile -NonInteractive -File tests/pc-hardware.tests.ps1` passed. It asserts the ASCII-only requirement, absence of elevation and state-changing verbs, that each section preview returns valid JSON with queries but no observations, and that an unsupported section is rejected.
+`powershell -NoProfile -NonInteractive -File tests/pc-hardware.tests.ps1` passed. It asserts the ASCII-only requirement, the absence of elevation and state-changing verbs, the presence of a CIM operation timeout and an observation cap, and the non-collecting preview for all four sections including its published bounds. It then replays `tests/fixtures/collector-simulation.json` through the real formatting path and asserts that a confirmed serial selects exactly one device for counters, that an unconfirmed or mismatched selection reads none, that a genuine zero counter stays observed while a null counter stays unavailable, that a zero capacity becomes `unsupported` while a zero charge level stays observed, that a firmware zone is labelled as one, that `N/A`, `[Not Supported]` and a non-numeric field stay unavailable, that a short row is reported as an error, and that the simulated battery output normalizes to 73.7 percent with the incomplete devices named. Four bounded native runs follow, asserting valid JSON, a collected origin, a status inside the documented set, and an elapsed time inside the outer bound.
 
-Fixtures are synthetic and labelled as such. They reproduce the shape of documented provider output; they do not establish how often a field is populated on real hardware.
+Fixtures are synthetic and labelled as such, and the normalizer reports their origin in every record. They reproduce the shape of documented provider output; they do not establish how often a field is populated on real hardware.
 
 ### Boundaries preserved
 

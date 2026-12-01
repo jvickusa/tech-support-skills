@@ -51,6 +51,23 @@ Temperature describes load. Limit reasons describe policy. They answer different
 
 On laptops, CPU and GPU often share a thermal and electrical budget. A GPU clock drop while the CPU is loaded may be the shared budget rather than failed cooling. Record the power source, the OEM profile and whether the discrete GPU was active.
 
+## Acquiring a limit reason without guessing
+
+Ask for the tool that is already installed, and read the flag for the sample in question. Do not invent a reason from a temperature.
+
+```powershell
+nvidia-smi --help-query-gpu
+nvidia-smi --query-gpu=timestamp,clocks.current.graphics,clocks.max.graphics,temperature.gpu,clocks_throttle_reasons.active --format=csv,noheader
+```
+
+- `clocks_throttle_reasons.active` is a **bitmask for the sample just taken**. Decode it into the individual flags the help output lists, such as `clocks_throttle_reasons.hw_thermal_slowdown` or `clocks_throttle_reasons.sw_power_cap`, or query those fields as named columns.
+- Newer drivers may expose `clocks_event_reasons.*` instead. Confirm the field names on the installed version; if neither family appears, the signal is unavailable.
+- Compare `clocks.current.graphics` with `clocks.max.graphics` to see whether the device believes it is below its ceiling.
+
+AMD does not publish a named throttle reason on every part. The Adrenalin performance overlay shows temperature, junction temperature where supported, power and clocks. On Linux, `rocm-smi` and `pp_dpm_sclk` give current clocks and power, not a reason. Record `unavailable` rather than inferring one.
+
+Intel XTU exposes thermal, power-limit and current/EDC indicators on supported chips; AMD vendor tooling exposes package power and current where the product supports it. Whatever the label, record it verbatim and state whether it is a current flag or a cumulative counter.
+
 ## Decision table
 
 | Aligned observations | Plausible explanation | Next discriminating check |
@@ -68,13 +85,15 @@ Report the counterevidence with the finding. A temperature that did not correlat
 
 One reversible step at a time: unobstructed vents and a firm flat surface, a documented OEM power or fan profile with its previous value recorded, a workload or frame cap, and — on a desktop with the machine off — dust removal according to the case maker's instructions.
 
-Stop and route to the manufacturer when you see or the user reports smoke, a burning or chemical smell, a swollen or deformed battery, liquid damage, a firmware fan error, grinding or scraping, or repeated abrupt shutdowns. Do not run another load test to confirm it.
+Stop at once when you see or the user reports smoke, flame, hissing, or a burning or chemical smell. That can be a battery or component fire in progress: tell the user not to handle, move or unplug the device, to leave the area, and to call local emergency services. Do not ask for another measurement.
+
+Route to the manufacturer when you see or the user reports a swollen or deformed battery, liquid damage, a firmware fan error, grinding or scraping, or repeated abrupt shutdowns. Do not run another load test to confirm it, and never ask a user to handle a device that is hot, smoking or swollen in order to gather evidence.
 
 Never recommend: disabling thermal protection or a thermal trip, raising power or current limits as a diagnostic, forcing minimum processor state to 100%, undervolting or overclocking to "test" a limit, replacing thermal paste as a first step, blocking vents to reproduce heat, or synthetic power-virus stress on a machine that is already shutting down.
 
 ## Optional local collection
 
-`scripts/collect-hardware.ps1 -Section Thermal -Preview` shows exactly what the bounded collector would query. It attempts a firmware thermal zone read, which is often absent or meaningless for CPU temperature, and a single read-only `nvidia-smi` query when that tool is installed. Fields the driver reports as `N/A` stay unavailable.
+`scripts/collect-hardware.ps1 -Section Thermal -Preview` shows exactly what the bounded collector would query, including its time budget and device caps. It attempts a firmware thermal zone read with an explicit CIM operation timeout, which is often absent or meaningless for CPU temperature, and a single read-only `nvidia-smi` query when that tool is installed. Fields the driver reports as `N/A`, `[Not Supported]` or a non-numeric value stay unavailable, and a row with the wrong column count is reported as an error. The collector is a bounded snapshot, not a monitor: its limit-reason field is not collected at all, so a throttle reason from it must never be claimed.
 
 The collector does not install software, elevate, write files or change any limit. A browser cannot read these sensors, and a hosted chat session cannot either: ask the user for a current reading or a report they already exported.
 

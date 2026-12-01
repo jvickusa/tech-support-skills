@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "hardware",
+  "evidenceSource": "synthetic",
   "section": "storage",
   "status": "partial",
   "capturedAtUtc": "2026-01-01T00:00:00.0000000Z",

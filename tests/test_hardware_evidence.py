@@ -1,7 +1,9 @@
 import importlib.util
 import json
+import math
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -12,43 +14,130 @@ spec = importlib.util.spec_from_file_location("hardware_evidence", SCRIPT)
 evidence = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(evidence)
 
+FIXTURE_NAMES = (
+    "hardware-storage.json",
+    "hardware-battery-capacity.json",
+    "hardware-battery-unavailable.json",
+    "hardware-battery-multiple.json",
+    "hardware-thermal-nvidia.json",
+    "hardware-timeout.json",
+)
+
 
 def fixture(name):
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
 class CapacityContractTests(unittest.TestCase):
-    def test_shared_golden_fixture(self):
+    def test_shared_golden_rounding_cases(self):
         golden = fixture("battery-capacity-golden.json")
-        for case in golden["cases"]:
+        for case in golden["rounding"]:
+            with self.subTest(case=case):
+                self.assertEqual(
+                    evidence.round_half_away_from_zero(case["value"], case["places"]),
+                    case["expected"],
+                )
+
+    def test_negative_ties_round_away_from_zero(self):
+        # The review's example: -4.6 Wh must not become -4.59 Wh.
+        self.assertEqual(evidence.round_half_away_from_zero(-4.605, 2), -4.61)
+        self.assertEqual(evidence.round_half_away_from_zero(-7.45, 1), -7.5)
+        self.assertEqual(evidence.capacity_lost_wh(61.3, 49.8), 11.5)
+
+    def test_shared_golden_retained_cases(self):
+        golden = fixture("battery-capacity-golden.json")
+        for case in golden["retained"]:
             with self.subTest(case=case):
                 self.assertEqual(
                     evidence.retained_percent(case["designWh"], case["fullChargeWh"]),
                     case["retainedPercent"],
                 )
 
+    def test_retained_above_one_hundred_percent(self):
+        self.assertEqual(evidence.retained_percent(60, 64), 106.7)
+        self.assertEqual(evidence.retained_percent(60, 61.2), 102.0)
+
+    def test_shared_golden_capacity_lost_cases(self):
+        golden = fixture("battery-capacity-golden.json")
+        for case in golden["capacityLost"]:
+            with self.subTest(case=case):
+                self.assertEqual(
+                    evidence.capacity_lost_wh(case["designWh"], case["fullChargeWh"]),
+                    case["capacityLostWh"],
+                )
+
+    def test_shared_golden_runtime_cases(self):
+        golden = fixture("battery-capacity-golden.json")
+        for case in golden["runtime"]:
+            with self.subTest(case=case):
+                self.assertEqual(
+                    evidence.estimated_runtime_minutes(case["capacityWh"], case["drawW"]),
+                    case["minutes"],
+                )
+
+    def test_shared_golden_milliwatt_hour_conversion(self):
+        golden = fixture("battery-capacity-golden.json")
+        for case in golden["milliwattHours"]:
+            with self.subTest(case=case):
+                self.assertEqual(
+                    evidence.round_half_away_from_zero(case["mWh"] / 1000, 3),
+                    case["wh"],
+                )
+
+    def test_shared_golden_comparisons(self):
+        golden = fixture("battery-capacity-golden.json")
+        for case in golden["comparisons"]:
+            with self.subTest(case=case["name"]):
+                result = evidence.compare_readings(
+                    case["earlier"]["designWh"], case["earlier"]["fullChargeWh"],
+                    case["later"]["designWh"], case["later"]["fullChargeWh"],
+                )
+                self.assertEqual(result["earlierRetainedPercent"], case["earlierPercent"])
+                self.assertEqual(result["laterRetainedPercent"], case["laterPercent"])
+                self.assertEqual(result["comparable"], case["comparable"])
+                if case["comparable"]:
+                    self.assertEqual(result["changePoints"], case["changePoints"])
+                    self.assertEqual(result["changeWh"], case["changeWh"])
+                else:
+                    self.assertEqual(result["reason"], case["reason"])
+                    self.assertNotIn("changeWh", result)
+                    self.assertNotIn("changePoints", result)
+
     def test_invalid_golden_cases_return_none(self):
         golden = fixture("battery-capacity-golden.json")
         for case in golden["invalid"]:
             with self.subTest(case=case):
                 self.assertIsNone(evidence.retained_percent(case["designWh"], case["fullChargeWh"]))
+                self.assertIsNone(evidence.capacity_lost_wh(case["designWh"], case["fullChargeWh"]))
 
-    def test_rounding_is_half_up_like_the_site(self):
-        self.assertEqual(evidence.round_half_up(73.65, 1), 73.7)
-        self.assertEqual(evidence.round_half_up(73.64, 1), 73.6)
-        self.assertEqual(evidence.retained_percent(99.9, 73.65), 73.7)
+    def test_nonfinite_and_boolean_inputs_are_not_numbers(self):
+        self.assertIsNone(evidence.retained_percent(math.nan, 50))
+        self.assertIsNone(evidence.retained_percent(50, math.inf))
+        self.assertIsNone(evidence.retained_percent(True, 50))
+        self.assertIsNone(evidence.round_half_away_from_zero(math.nan, 1))
+        self.assertIsNone(evidence.round_half_away_from_zero(True, 1))
+        self.assertIsNone(evidence.estimated_runtime_minutes(50, 0))
 
-    def test_derived_figures(self):
-        self.assertEqual(evidence.capacity_lost_wh(61.3, 45.2), 16.1)
-        self.assertEqual(evidence.estimated_runtime_minutes(45.2, 9.5), 285)
-        self.assertIsNone(evidence.estimated_runtime_minutes(45.2, 0))
-
-    def test_bands_are_next_actions(self):
-        self.assertIn("consumption", evidence.describe_retained(95))
-        self.assertIn("backup", evidence.describe_retained(20))
+    def test_comparison_needs_the_earlier_design_figure(self):
+        missing = evidence.compare_readings(0, 49.8, 61.3, 45.2)
+        self.assertFalse(missing["comparable"])
+        self.assertEqual(missing["reason"], "missing-figure")
+        self.assertNotIn("changeWh", missing)
 
 
 class NormalizeTests(unittest.TestCase):
+    def test_every_fixture_states_its_origin(self):
+        for name in FIXTURE_NAMES:
+            with self.subTest(fixture=name):
+                record = evidence.normalize(fixture(name))
+                if name == "hardware-timeout.json":
+                    self.assertEqual(record["provenance"]["origin"], "collected")
+                    self.assertFalse(record["provenance"]["synthetic"])
+                    continue
+                self.assertEqual(record["provenance"]["origin"], "synthetic")
+                self.assertTrue(record["provenance"]["synthetic"])
+                self.assertIn("synthetic fixture", evidence.render_markdown(record))
+
     def test_storage_record_preserves_availability(self):
         record = evidence.normalize(fixture("hardware-storage.json"))
         self.assertEqual(record["source"]["status"], "partial")
@@ -76,19 +165,55 @@ class NormalizeTests(unittest.TestCase):
 
     def test_battery_capacity_is_derived_in_watt_hours(self):
         record = evidence.normalize(fixture("hardware-battery-capacity.json"))
-        derived = record["derived"]
+        batteries = record["derived"]["batteries"]
+        self.assertEqual(len(batteries), 1)
+        derived = batteries[0]
         self.assertEqual(derived["device"], "battery-0")
         self.assertEqual(derived["designCapacityWh"], 61.3)
         self.assertEqual(derived["fullChargeCapacityWh"], 45.2)
         self.assertEqual(derived["retainedCapacityPercent"], 73.7)
         self.assertEqual(derived["capacityLostWh"], 16.1)
 
+    def test_multiple_batteries_are_kept_and_incomplete_ones_are_named(self):
+        record = evidence.normalize(fixture("hardware-battery-multiple.json"))
+        derived = record["derived"]
+        self.assertEqual([item["device"] for item in derived["batteries"]], ["battery-0"])
+        reasons = {item["device"]: item for item in derived["incomplete"]}
+        self.assertEqual(reasons["battery-1"]["reason"], "unusable-source")
+        self.assertEqual(reasons["battery-1"]["availabilities"]["fullChargeCapacity"], "unavailable")
+        self.assertEqual(reasons["battery-2"]["reason"], "unusable-source")
+        self.assertEqual(reasons["battery-2"]["availabilities"]["designCapacity"], "unsupported")
+        report = evidence.render_markdown(record)
+        self.assertIn("battery-1", report)
+        self.assertIn("battery-2", report)
+        self.assertIn("fullChargeCapacity unavailable", report)
+        self.assertIn("designCapacity unsupported", report)
+
+    def test_unsupported_sentinel_produces_no_ratio(self):
+        record = evidence.normalize(fixture("hardware-battery-multiple.json"))
+        self.assertNotIn("battery-2", [item["device"] for item in record["derived"]["batteries"]])
+        for item in record["observations"]:
+            if item["device"] == "battery-2":
+                self.assertEqual(item["availability"], "unsupported")
+                self.assertIsNone(item["value"])
+
     def test_machine_without_a_battery_derives_nothing(self):
         record = evidence.normalize(fixture("hardware-battery-unavailable.json"))
         self.assertIsNone(record["derived"])
         report = evidence.render_markdown(record)
         self.assertIn("unavailable", report)
-        self.assertNotIn("Retained capacity", report)
+        self.assertNotIn("Reported share of design", report)
+
+    def test_implausible_capacity_is_flagged_and_never_derived(self):
+        document = fixture("hardware-battery-capacity.json")
+        for observation in document["observations"]:
+            if observation["sensor"] == "fullChargeCapacity":
+                observation["value"] = 4_500_000_000
+        record = evidence.normalize(document)
+        flagged = [item for item in record["observations"] if item["sensor"] == "fullChargeCapacity"][0]
+        self.assertEqual(flagged["flags"], ["out-of-range"])
+        self.assertEqual(record["derived"]["batteries"], [])
+        self.assertTrue(record["derived"]["incomplete"])
 
     def test_hostile_and_implausible_values_are_contained(self):
         record = evidence.normalize(fixture("hardware-thermal-nvidia.json"))
@@ -99,6 +224,21 @@ class NormalizeTests(unittest.TestCase):
         memory = [item for item in record["observations"] if item["sensor"] == "memoryTemperature"][0]
         self.assertIsNone(memory["value"])
 
+    def test_top_level_metadata_is_escaped(self):
+        record = evidence.normalize(fixture("hardware-timeout.json"))
+        report = evidence.render_markdown(record)
+        self.assertNotIn("<script", report)
+        self.assertIn("&lt;script&gt;", report)
+        self.assertIn("Evidence origin: collected", report)
+
+    def test_timeout_status_is_preserved(self):
+        record = evidence.normalize(fixture("hardware-timeout.json"))
+        self.assertEqual(record["source"]["status"], "timeout")
+        errors = [item for item in record["observations"] if item["availability"] == "error"]
+        self.assertEqual(len(errors), 2)
+        report = evidence.render_markdown(record)
+        self.assertIn("Section status: timeout", report)
+
     def test_report_states_its_limits(self):
         report = evidence.render_markdown(evidence.normalize(fixture("hardware-storage.json")))
         self.assertIn("not a media scan", report)
@@ -107,19 +247,64 @@ class NormalizeTests(unittest.TestCase):
 
     def test_invalid_documents_are_rejected(self):
         base = fixture("hardware-storage.json")
+        first = base["observations"][0]
         cases = [
             ({**base, "schemaVersion": 2}, "schemaVersion"),
             ({**base, "kind": "other"}, "kind"),
-            ({**base, "section": "printer"}, "section"),
+            ({**base, "section": "printer"}, "Unknown section"),
             ({**base, "observations": []}, "non-empty"),
-            ({**base, "observations": [{**base["observations"][0], "availability": "maybe"}]}, "availability"),
-            ({**base, "observations": [{**base["observations"][3], "value": "hot"}]}, "numeric"),
+            ({**base, "observations": [{**first, "availability": "maybe"}]}, "availability"),
+            ({**base, "observations": [{**first, "unit": "percent", "value": "hot"}]}, "numeric"),
+            ({**base, "observations": [{**first, "availability": "unavailable"}]}, "disagree"),
+            ({**base, "observations": [{**first, "id": 7}]}, "must be a string"),
+            ({**base, "observations": [{**first, "sensor": ""}]}, "must not be empty"),
+            ({**base, "observations": [{**first, "unit": "percent", "value": None}]}, "observed but carries no value"),
+            ({**base, "observations": [first, dict(first)]}, "Duplicate observation"),
+            ({**base, "evidenceSource": "guessed"}, "evidenceSource"),
+            ({**base, "elevated": "no"}, "boolean"),
+            ({**base, "capturedAtUtc": "x" * 65}, "capturedAtUtc"),
+            ({**base, "status": "fine"}, "status"),
         ]
         for document, message in cases:
             with self.subTest(message=message):
                 with self.assertRaises(evidence.EvidenceError) as caught:
                     evidence.normalize(document)
                 self.assertIn(message, str(caught.exception))
+
+    def test_observation_and_text_bounds_are_enforced(self):
+        base = fixture("hardware-storage.json")
+        first = base["observations"][0]
+        too_many = [{**first, "id": f"row-{index}"} for index in range(evidence.MAX_OBSERVATIONS + 1)]
+        with self.assertRaises(evidence.EvidenceError):
+            evidence.normalize({**base, "observations": too_many})
+        with self.assertRaises(evidence.EvidenceError):
+            evidence.normalize({**base, "observations": [{**first, "sensor": "s" * 500}]})
+
+    def test_long_untrusted_text_is_truncated_not_dropped(self):
+        base = fixture("hardware-storage.json")
+        first = dict(base["observations"][0])
+        first["sensor"] = "s" * evidence.MAX_TEXT_LENGTH
+        record = evidence.normalize({**base, "observations": [first]})
+        self.assertLessEqual(len(record["observations"][0]["sensor"]), evidence.MAX_TEXT_LENGTH)
+
+
+class DocumentParsingTests(unittest.TestCase):
+    def test_duplicate_json_keys_are_rejected(self):
+        with self.assertRaises(evidence.EvidenceError) as caught:
+            evidence.load_document('{"kind": "hardware", "kind": "hardware"}')
+        self.assertIn("Duplicate JSON key", str(caught.exception))
+
+    def test_nonfinite_json_numbers_are_rejected(self):
+        for literal in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(literal=literal):
+                with self.assertRaises(evidence.EvidenceError) as caught:
+                    evidence.load_document('{"kind": "hardware", "value": %s}' % literal)
+                self.assertIn("Non-finite", str(caught.exception))
+
+    def test_oversized_input_is_rejected_before_parsing(self):
+        with self.assertRaises(evidence.EvidenceError) as caught:
+            evidence.load_document(" " * (evidence.MAX_INPUT_BYTES + 1))
+        self.assertIn("exceeds", str(caught.exception))
 
 
 class CommandLineTests(unittest.TestCase):
@@ -133,29 +318,77 @@ class CommandLineTests(unittest.TestCase):
         result = self.run_script("capacity", "--design", "61.3", "--full", "45.2")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("retainedCapacityPercent: 73.7", result.stdout)
+        self.assertIn("capacityLostWh: 16.1", result.stdout)
+        self.assertNotIn("interpretation", result.stdout)
 
-    def test_capacity_rejects_zero_design(self):
-        result = self.run_script("capacity", "--design", "0", "--full", "45.2")
+    def test_capacity_reports_signed_comparison(self):
+        result = self.run_script(
+            "capacity", "--design", "61.3", "--full", "45.2",
+            "--earlier-design", "61.3", "--earlier-full", "49.8", "--format", "json",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertTrue(report["comparison"]["comparable"])
+        self.assertEqual(report["comparison"]["changePoints"], -7.5)
+        self.assertEqual(report["comparison"]["changeWh"], -4.6)
+
+    def test_capacity_needs_an_earlier_design_figure(self):
+        result = self.run_script("capacity", "--design", "61.3", "--full", "45.2", "--earlier-full", "49.8")
         self.assertEqual(result.returncode, 2)
-        self.assertIn("error:", result.stderr)
+        self.assertIn("--earlier-design", result.stderr)
+
+    def test_capacity_rejects_zero_and_nonfinite_design(self):
+        for value in ("0", "-3", "nan", "inf"):
+            with self.subTest(value=value):
+                result = self.run_script("capacity", "--design", value, "--full", "45.2")
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("error:", result.stderr)
 
     def test_normalize_from_stdin(self):
         result = self.run_script("normalize", stdin=(FIXTURES / "hardware-storage.json").read_text(encoding="utf-8"))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("# Hardware evidence: storage", result.stdout)
 
+    def test_normalize_json_output_is_finite(self):
+        result = self.run_script("normalize", "--format", "json",
+                                 stdin=(FIXTURES / "hardware-battery-multiple.json").read_text(encoding="utf-8"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        record = json.loads(result.stdout)
+        self.assertEqual(record["provenance"]["origin"], "synthetic")
+
     def test_normalize_rejects_broken_json(self):
         result = self.run_script("normalize", stdin="{not json")
         self.assertEqual(result.returncode, 2)
         self.assertIn("not valid JSON", result.stderr)
+
+    def test_normalize_rejects_an_unsupported_document(self):
+        result = self.run_script("normalize", stdin=json.dumps({"schemaVersion": 9, "kind": "hardware"}))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("schemaVersion", result.stderr)
+
+    def test_normalize_rejects_duplicate_keys_and_bad_encoding(self):
+        duplicate = self.run_script("normalize", stdin='{"kind": "hardware", "kind": "hardware"}')
+        self.assertEqual(duplicate.returncode, 2)
+        self.assertIn("Duplicate JSON key", duplicate.stderr)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "bad.json"
+            path.write_bytes(b"\xff\xfe{\x00")
+            result = self.run_script("normalize", "--input", str(path))
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("UTF-8", result.stderr)
+
+    def test_invalid_arguments_exit_non_zero(self):
+        result = self.run_script("capacity", "--design", "61.3")
+        self.assertEqual(result.returncode, 2)
+        result = self.run_script("nonsense")
+        self.assertEqual(result.returncode, 2)
 
 
 class NativeCollectorContractTests(unittest.TestCase):
     """The collector is not run here; these checks describe its emitted shape."""
 
     def test_every_fixture_matches_the_documented_contract(self):
-        for name in ("hardware-storage.json", "hardware-battery-capacity.json",
-                     "hardware-battery-unavailable.json", "hardware-thermal-nvidia.json"):
+        for name in FIXTURE_NAMES:
             with self.subTest(fixture=name):
                 document = fixture(name)
                 evidence.validate(document)
