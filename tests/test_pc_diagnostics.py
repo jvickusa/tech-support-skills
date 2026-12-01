@@ -4,7 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 
-FIXTURE_CHECKS = ("pc-sampling.tests.ps1", "pc-events.tests.ps1")
+FIXTURE_CHECKS = ("pc-sampling.tests.ps1", "pc-events.tests.ps1", "pc-hardware.tests.ps1")
 
 
 @unittest.skipUnless(sys.platform == "win32", "Windows PowerShell fixture runner")

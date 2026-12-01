@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "contract": "retainedPercent = round_half_up(fullChargeCapacityWh / designCapacityWh * 100, 1)",
+  "note": "Shared by the site calculator test and the pc-diagnostics Python test so both implementations agree.",
+  "cases": [
+    { "designWh": 60, "fullChargeWh": 57, "retainedPercent": 95.0 },
+    { "designWh": 61.3, "fullChargeWh": 45.2, "retainedPercent": 73.7 },
+    { "designWh": 45.6, "fullChargeWh": 41.2, "retainedPercent": 90.4 },
+    { "designWh": 50, "fullChargeWh": 50, "retainedPercent": 100.0 },
+    { "designWh": 99.9, "fullChargeWh": 73.65, "retainedPercent": 73.7 },
+    { "designWh": 57, "fullChargeWh": 22.8, "retainedPercent": 40.0 }
+  ],
+  "invalid": [
+    { "designWh": 0, "fullChargeWh": 50 },
+    { "designWh": 50, "fullChargeWh": 0 },
+    { "designWh": -1, "fullChargeWh": 50 }
+  ]
+}

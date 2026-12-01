@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "kind": "hardware",
+  "section": "thermal",
+  "status": "partial",
+  "capturedAtUtc": "2026-01-01T00:00:00.0000000Z",
+  "windowsBuild": 26200,
+  "collectorVersion": "1.0",
+  "elevated": false,
+  "observations": [
+    { "id": "zone-query", "device": "system", "sensor": "ACPI thermal zone", "kind": "availability", "unit": "state", "value": null, "availability": "permission_denied", "source": "MSAcpi_ThermalZoneTemperature" },
+    { "id": "gpu-0-name", "device": "gpu-0", "sensor": "name", "kind": "identity", "unit": "state", "value": "<script>alert(1)</script>", "availability": "observed", "source": "nvidia-smi" },
+    { "id": "gpu-0-temperature", "device": "gpu-0", "sensor": "temperature", "kind": "edge_temperature", "unit": "degC", "value": 61, "availability": "observed", "source": "nvidia-smi" },
+    { "id": "gpu-0-memoryTemperature", "device": "gpu-0", "sensor": "memoryTemperature", "kind": "memory_temperature", "unit": "degC", "value": null, "availability": "unavailable", "source": "nvidia-smi" },
+    { "id": "gpu-0-utilization", "device": "gpu-0", "sensor": "utilization", "kind": "utilization", "unit": "percent", "value": 99, "availability": "observed", "source": "nvidia-smi" },
+    { "id": "gpu-0-powerDraw", "device": "gpu-0", "sensor": "powerDraw", "kind": "power", "unit": "W", "value": 145.2, "availability": "observed", "source": "nvidia-smi" },
+    { "id": "gpu-0-suspect", "device": "gpu-0", "sensor": "suspectReading", "kind": "temperature", "unit": "degC", "value": 480, "availability": "observed", "source": "nvidia-smi" }
+  ],
+  "notes": [
+    "Synthetic thermal fixture. The hostile device name and implausible reading exist to test output handling, not any real device."
+  ]
+}

@@ -157,3 +157,44 @@ The public installation README now states that `--list` writes no skill but `npx
 Windows Python 3.14 ran 82 tests with 11 platform skips; WSL Linux Python 3.14 ran the same 82 tests with 3 skips, including the connected symlink fixtures. The 32 install-checker cases include a linked root beside a found installation asserting `inspection-completed`, `coverage: partial` and the exact `uninspected_roots` entry. Five Node TURN tests passed. The real check on this machine reports `none-found` with `coverage: complete`, 207 unrelated folders counted and unread.
 
 Not established locally: a macOS run of the link fixtures, Python 3.10, or a path that changes between inspection and use. The GitHub Actions matrix remains the authority for macOS and 3.10. Coverage describes the documented locations only; it is not discovery across the drive.
+
+## Hardware evidence: thermal, battery and drive capability, December 1, 2026
+
+This candidate extends the released pc-diagnostics skill with three reference modules, a bounded read-only collector and an offline normalizer. It adds no dependency, no elevation, no install step and no network request.
+
+Reference modules: `references/thermal.md` (sensor identity, published model limits, limit reasons, thermal-versus-power decisions, stop conditions, handoffs to game-diagnostic and game-optimizer), `references/power.md` (capacity versus consumption versus charging versus reporting, the capacity arithmetic contract, Windows report inventory, charging branches, unsafe repairs) and `references/storage-health.md` (data gate, identity, NVMe and ATA field semantics, performance quantities, no-benchmark rule).
+
+### Collector
+
+`scripts/collect-hardware.ps1` takes `-Section Inventory|Storage|Battery|Thermal` and an optional `-Preview`. It emits one JSON object per section with `schemaVersion`, `kind`, `section`, `status`, `capturedAtUtc`, `windowsBuild`, `collectorVersion`, `elevated`, `observations` and `notes`. Each observation carries `id`, `device`, `sensor`, `kind`, `unit`, `value`, `availability` and `source`; availability is `observed`, `unavailable`, `unsupported`, `permission_denied` or `error`.
+
+It never elevates, installs, writes a file, runs a self-test or changes a limit. The NVIDIA query is one bounded invocation with an 8 second deadline. The script is ASCII-only so Windows PowerShell 5.1 reads it correctly; the PowerShell fixture asserts that.
+
+### Native run on the implementation machine
+
+Windows 11 build 26200, Windows PowerShell 5.1.26100.9818, standard-user session.
+
+- **Inventory:** two adapters with names and driver versions.
+- **Storage:** one NVMe SSD, `Healthy`, `OK`, model and firmware populated. `Get-StorageReliabilityCounter` failed with "Access to a CIM resource was not available to the client" and was recorded as `permission_denied`, not zero.
+- **Battery:** `Win32_Battery` returned no instances. The section reports `unavailable`, which is correct for a desktop.
+- **Thermal:** `MSAcpi_ThermalZoneTemperature` returned "Access denied" and was recorded as `permission_denied`. `nvidia-smi` returned one GPU row; `temperature.gpu` 29, `temperature.memory` `N/A`, utilization 1, clock 427, power 14.19, limit 180. The `N/A` field stayed `unavailable`.
+
+Not established by this run: a populated reliability-counter path, any battery capacity value, any thermal zone value, any macOS or Linux execution, any non-NVIDIA GPU, and any statement about sensor accuracy or sampling overhead.
+
+### Normalizer
+
+`scripts/hardware_evidence.py` has two subcommands. `normalize` validates the collector schema, preserves availability, flags implausible numeric values without deleting them, derives retained capacity only when both reported capacities are present, and escapes untrusted text exactly once when rendering Markdown. `capacity` prints the retained-capacity figure from two reported values.
+
+The capacity contract is `round_half_up(full / design * 100, 1)`, shared with the site calculator through `tests/fixtures/battery-capacity-golden.json`. Both implementations read the same file.
+
+### Deterministic verification
+
+`python -m unittest tests.test_hardware_evidence` ran 19 tests on Windows Python 3.14.4: the shared golden cases and invalid cases, half-up rounding, derived capacity in watt-hours, permission-denied preservation, zero retained as an observed reading, missing counter retained as null, unit normalization, machine-without-battery behaviour, hostile device text containment, implausible-value flagging, report limitations, six invalid-document cases and four command-line exit-code cases.
+
+`powershell -NoProfile -NonInteractive -File tests/pc-hardware.tests.ps1` passed. It asserts the ASCII-only requirement, absence of elevation and state-changing verbs, that each section preview returns valid JSON with queries but no observations, and that an unsupported section is rejected.
+
+Fixtures are synthetic and labelled as such. They reproduce the shape of documented provider output; they do not establish how often a field is populated on real hardware.
+
+### Boundaries preserved
+
+No benchmark, self-test, filesystem repair, format, firmware update or SMART reset is offered. No universal temperature threshold and no health score is produced. Drive guidance keeps disk-cleanup's capacity ownership and game-diagnostic's frame-capture ownership. Battery guidance keeps the manufacturer's safety route ahead of every diagnostic step.
