@@ -123,3 +123,37 @@ Windows 11 Home x64 build 26200, standard-user local session, Windows PowerShell
 Synthetic fixtures cover provider and channel collision, version changes, missing or malformed values, decimal zero, unsigned overflow, allowlisted exception and WER fields, exact time bounds, explicit DST offsets, XML rejection, privacy and error mapping. The existing capture fixtures exercise deadline and partial-row handling. Windows Python discovery passed 42 of 50 tests with eight Linux-only skips. All five Node TURN tests passed.
 
 Read-only follow-up in both shells matched naturally recorded Application Error 1000 and independently checked its normalized ExceptionCode against the selected native record’s named field. Application Hang 1002, Kernel-Power 42 and Power-Troubleshooter 1 matched by native metadata only. General Application WER rows were observed. A provider-qualified 30-day lookup found no System WER 1001 to validate. Event 100 payloads were unavailable because the Diagnostics-Performance channel was denied. Boot duration and System WER bugcheck fields have synthetic fixture coverage. Other builds, locales, channel configurations and managed policy remain unverified. No log was enabled or changed, no outage or fault was induced, and no dump was opened. Only aggregate observations were retained. Revision checks rejected direct worker mode in both PowerShell fixture runs. Both bounded parent captures still matched a selected native Application Error 1000 row.
+
+## Onboarding, installation and permission contract, December 1, 2026
+
+This candidate adds the shared [before your first check](onboarding.md) contract, discovery and maintenance instructions for four documented agents, and the read-only install checker `scripts/check-install.py`. The five `SKILL.md` files gained the same short pre-flight section so an installed skill carries the contract without depending on the repository docs.
+
+The checker has deterministic fixtures only: complete and personal installs, missing `SKILL.md`, missing licence, nested copies, name mismatch, duplicate copies across scopes, an unreleased skill name, a JSON shape check, a path outside the documented roots that must not be read, and invalid arguments. No assertion here establishes real agent discovery, module loading or permission behaviour.
+
+Not performed: a graphical Codex installation, Claude Code desktop, OpenCode v2 or Gemini CLI activation; any model call; any provider data-handling verification; any denial or cancellation test against a real agent. The site guides that describe those journeys are reference-based and say so in their frontmatter.
+
+## Install checker hardening, December 1, 2026
+
+The read-only checker now reports an explicit status (`inspection-completed`, `none-found`, `unavailable`), validates the required `name` and `description` frontmatter fields, distinguishes same-agent scope conflicts from cross-agent reuse, and never follows a link. Linked roots, linked skill folders, links inside a skill and broken links are reported with their target and left uninspected; unreadable locations are reported rather than treated as absent. 21 unittest cases pass on Windows Python 3.14, including disposable NTFS junctions for a linked skill folder, a linked root, a linked `references` folder and a broken link created by removing the target. The remaining `tests/test_install_check.py` cases cover missing or malformed metadata, nested copies, duplicates, unrelated folders, a path outside the documented roots, status transitions, JSON shape and invalid arguments.
+
+The real run on this machine still reports no released-skill folder in the documented locations and counts unrelated installed skills without reading them.
+
+Not established: no native installation for any agent, no discovery or permission enforcement, no macOS or Linux link fixtures in this run, and no test of a path that changes between the inspection and the agent reading it. The checker remains a file inspection, not package validation.
+
+## Install checker review corrections, December 1, 2026
+
+The checker now classifies a link before testing whether an entry is a directory, so valid and broken directory links are reported instead of being skipped silently. It checks every path component below the supplied folder or home before inspecting a discovery root, and refuses a linked nested folder when looking for a nested `SKILL.md`. Linked and broken licence files are classified like the other required entries. Incomplete copies participate in same-agent scope conflicts; conflicts are grouped by agent and skill independently of cross-agent reuse; and a linked, unreadable or not-a-directory location produces an `incomplete` status without reinstall advice instead of `none-found`. Text and JSON use the same status and the same count of folders needing attention.
+
+Windows Python 3.14 ran 81 tests with 11 platform skips; the 31 install-checker cases include the new fixtures. WSL Linux Python 3.14 ran the same 81 tests with 3 skips, including the symlink fixtures that Windows junctions cannot exercise: a linked parent folder, a linked skill directory, a linked nested folder, a linked licence, a broken licence link, an incomplete duplicate, and two Codex copies with one Claude Code copy. Five Node TURN tests passed. The real check on this machine still reports `none-found` with 197 unrelated folders counted and unread.
+
+Not established locally: a macOS run of the link fixtures, Python 3.10, or a path that changes between inspection and use. The GitHub Actions matrix is the authority for macOS and 3.10. The checker remains a bounded file inspection, not package validation, a complete discovery engine or a security boundary.
+
+## Install checker coverage status, December 1, 2026
+
+The summary now reports coverage separately from the finding status. `coverage` is `complete` when every documented location was inspected and `partial` when any documented location was linked, not a directory or unreadable; the JSON adds `uninspected_roots` with those paths. A skill found in one scope therefore produces `inspection-completed` with `coverage: partial`, and the text output states how many of the documented locations were not inspected before listing them. Absent locations remain inspected results and do not reduce coverage. The individual root states, exit codes, finding counts and best-effort limits are unchanged.
+
+The public installation README now states that `--list` writes no skill but `npx` still downloads and runs the installer package, matching the guide correction made on the website.
+
+Windows Python 3.14 ran 82 tests with 11 platform skips; WSL Linux Python 3.14 ran the same 82 tests with 3 skips, including the connected symlink fixtures. The 32 install-checker cases include a linked root beside a found installation asserting `inspection-completed`, `coverage: partial` and the exact `uninspected_roots` entry. Five Node TURN tests passed. The real check on this machine reports `none-found` with `coverage: complete`, 207 unrelated folders counted and unread.
+
+Not established locally: a macOS run of the link fixtures, Python 3.10, or a path that changes between inspection and use. The GitHub Actions matrix remains the authority for macOS and 3.10. Coverage describes the documented locations only; it is not discovery across the drive.

@@ -6,6 +6,10 @@ license: MIT
 
 # Internet diagnostics
 
+## Before you start
+
+Confirm this is the computer with the problem and that its owner agreed to the checks. Say which steps run on the affected PC and whether this session's output can reach a hosted model; a local agent does not mean local inference. Run one read-only check at a time and ask before each one, and ask separately before any probe that sends traffic. Treat a settings change, a VPN disconnect, an install and a report file as separate approvals. If a tool is absent or a probe is refused, report the reading as unavailable rather than zero. Stop if the task needs a security bypass, a disruptive reset or probing you are not authorized to perform.
+
 Select the smallest test that separates likely causes. Good Mbps does not establish stable delivery or low latency.
 Use native OS tools or the optional Python 3.10+ collector. Probes need authorized destinations;
 baseline inspection requires no elevation.
