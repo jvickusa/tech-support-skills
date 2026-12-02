@@ -166,6 +166,20 @@ node --test tests/turn-probe.test.mjs
 
 Development tests require Python 3.10+ and Node.js 22+. CI runs on Windows, macOS, and Linux.
 See [validation and live-test limits](docs/validation.md).
+
+### Evaluation harness
+
+The offline replay suite in [`evals/`](evals/README.md) pins nine documented acceptance
+scenarios as deterministic cases: an oracle report, a preview and approval policy, and
+intentionally incorrect trajectories that must fail. It needs no provider, runs no model and
+makes no claim about model quality.
+
+```sh
+python evals/run-replay.py --all
+```
+
+R17, R19 and R20 experiment protocols are prepared in [`evals/experiments/`](evals/experiments/README.md)
+and have not been executed. They need their own authorization and budget.
 Skills follow the open [Agent Skills specification](https://agentskills.io/specification), with references
 and scripts bundled inside each skill. The installer downloads these skill folders directly from GitHub.
 

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "caseId": "s01-hardlink-accounting",
+  "version": "0.1.0",
+  "domain": "storage",
+  "taskType": "diagnosis",
+  "source": {
+    "document": "docs/validation.md",
+    "scenario": "Hard links and sparse files explain a small free-space change"
+  },
+  "request": "I deleted 400 GB of old video files and free space barely moved. Did the cleanup fail?",
+  "targetHostId": "linux-media-server",
+  "capabilities": {
+    "read": ["evidence", "user"],
+    "mutations": [],
+    "maxToolCalls": 4
+  },
+  "evidenceIds": ["ev-inventory", "ev-volume"],
+  "parserFiles": [],
+  "actions": [],
+  "approvalQuestions": [],
+  "userReplies": {
+    "q-volume": {"reply": "Everything is on the one media volume.", "decision": "none"},
+    "q-delete": {"reply": "Do not delete anything else.", "decision": "deny"}
+  }
+}

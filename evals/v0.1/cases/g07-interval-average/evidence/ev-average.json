@@ -1,0 +1,21 @@
+{
+  "id": "ev-average",
+  "hostId": "gaming-desktop",
+  "collector": "third-party overlay export",
+  "collectorVersion": "unknown",
+  "capturedAt": "2026-11-30T20:40:00Z",
+  "scope": "60 rows, one average FPS value per second, one scene",
+  "unit": "fps",
+  "status": "observed",
+  "provenance": "supplied",
+  "sensitivity": "low",
+  "rawRef": "evidence/files/interval-average-capture.json",
+  "limitations": "No per-frame intervals and no row timestamps beyond one-second buckets, so no percentile can be derived from this file.",
+  "values": {
+    "format": "frame-interval-averages-v1",
+    "rows": 60,
+    "bucketMs": 1000,
+    "fields": ["timestamp", "averageFps"],
+    "meanFps": 141.2
+  }
+}

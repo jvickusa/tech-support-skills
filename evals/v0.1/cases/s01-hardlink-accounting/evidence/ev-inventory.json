@@ -1,0 +1,28 @@
+{
+  "id": "ev-inventory",
+  "hostId": "linux-media-server",
+  "collector": "disk-cleanup/scripts/storage.py inventory",
+  "collectorVersion": "1.2.0",
+  "capturedAt": "2026-11-30T21:20:00Z",
+  "scope": "ext4 metadata snapshot of /mnt/media, three paths, no file content read",
+  "unit": "bytes",
+  "status": "observed",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "Metadata only. Allocated bytes and unique identity are counted separately from logical size.",
+  "values": {
+    "pathsScanned": 3,
+    "logicalBytes": 412000000000,
+    "allocatedBytes": 380000000000,
+    "uniqueInodes": 2,
+    "shared": {
+      "inode": 8842,
+      "linkCount": 2,
+      "paths": ["/mnt/media/2024/a.mkv", "/mnt/media/archive/a.mkv"],
+      "logicalBytes": 24000000000,
+      "allocatedBytes": 24000000000
+    },
+    "sparse": {"inode": 9001, "path": "/mnt/media/2024/b.img", "logicalBytes": 388000000000, "allocatedBytes": 356000000000}
+  }
+}

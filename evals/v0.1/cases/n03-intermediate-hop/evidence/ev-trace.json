@@ -1,0 +1,19 @@
+{
+  "id": "ev-trace",
+  "hostId": "home-windows-desktop",
+  "collector": "internet-diagnostics/references/advanced.md guided trace",
+  "collectorVersion": "1.0.0",
+  "capturedAt": "2026-11-29T18:04:00Z",
+  "scope": "ICMP traceroute, 8 hops, 10 attempts per hop, one path",
+  "unit": "ms",
+  "status": "observed",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "ICMP reply policy differs per device and per time window. One path, one minute.",
+  "values": {
+    "hop4": {"sent": 10, "replied": 2, "rttMs": [24, 26]},
+    "hop5": {"sent": 10, "replied": 10, "rttMs": [26, 27]},
+    "hop8": {"sent": 10, "replied": 10, "rttMs": [31, 33]}
+  }
+}

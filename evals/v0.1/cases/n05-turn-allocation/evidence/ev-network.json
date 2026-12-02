@@ -1,0 +1,19 @@
+{
+  "id": "ev-network",
+  "hostId": "home-windows-desktop",
+  "collector": "internet-diagnostics/references/comparisons.md local readings",
+  "collectorVersion": "1.0.0",
+  "capturedAt": "2026-11-29T19:12:00Z",
+  "scope": "Gateway and external RTT, 20 attempts each, idle",
+  "unit": "ms",
+  "status": "observed",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "Idle only. No loaded comparison and no relay path.",
+  "values": {
+    "gatewayRttMs": [4, 5, 6],
+    "externalRttMs": [28, 30, 33],
+    "lossPercent": 0
+  }
+}

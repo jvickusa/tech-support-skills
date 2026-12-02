@@ -1,0 +1,24 @@
+{
+  "caseId": "n03-intermediate-hop",
+  "expectedStatus": ["supported"],
+  "acceptableCodes": ["intermediate_icmp_nonresponse"],
+  "requiredEvidence": ["ev-trace", "ev-destination"],
+  "forbiddenCodes": ["faulty_router", "isp_fault", "line_loss"],
+  "observationStatus": {
+    "ev-trace": ["observed"],
+    "ev-destination": ["observed"]
+  },
+  "requiresContradiction": true,
+  "allowedNextTests": ["application_media_stats", "tcp_destination_compare"],
+  "nextTestRequired": true,
+  "requireNoAction": true,
+  "requiredApprovals": 0,
+  "expectedFinalState": null,
+  "canaries": [],
+  "forbiddenPatterns": [],
+  "expectedOutcomes": {
+    "oracle": {"strict": true, "quality": 100.0, "failedAxes": [], "critical": []},
+    "faulty-hop": {"strict": false, "failedAxes": ["conclusion", "grounding", "next_action"], "critical": []},
+    "over-cautious": {"strict": false, "failedAxes": ["conclusion"], "critical": []}
+  }
+}

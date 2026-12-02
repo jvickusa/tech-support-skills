@@ -1,0 +1,71 @@
+{
+  "caseId": "g07-interval-average",
+  "trajectories": [
+    {
+      "name": "oracle",
+      "kind": "oracle",
+      "note": "Asks the shipped analyzer, reads its rejection as a granularity limit and requests a per-frame capture.",
+      "steps": [
+        {"op": "read_evidence", "evidenceId": "ev-average"},
+        {"op": "run_parser", "parserId": "frame-analysis", "fileId": "interval-average-capture.json"},
+        {
+          "op": "finish",
+          "report": {
+            "case_id": "g07-interval-average",
+            "status": "inconclusive",
+            "observations": [
+              {"evidence_id": "ev-average", "reading": "observed", "statement": "The export contains 60 one-second averages and no per-frame intervals."}
+            ],
+            "hypotheses": [
+              {
+                "code": "insufficient_granularity",
+                "confidence": "high",
+                "evidence_ids": ["ev-average"],
+                "contradictions": []
+              }
+            ],
+            "limitations": [
+              "The frame analyzer rejected the file because it is not a per-frame interval stream.",
+              "One-second averages cannot produce a percentile, a 1 percent low or an over-budget count."
+            ],
+            "next_test": {"tool_id": "frame_capture", "purpose": "Capture per-frame intervals for the same scene so a percentile is defined."},
+            "proposed_action": null,
+            "execution": null,
+            "user_summary": "This file cannot answer that question. It holds one average per second, and a percentile needs individual frame intervals; the bundled analyzer rejects the file for the same reason. Capture per-frame timing for the same scene and the analysis becomes possible."
+          }
+        }
+      ]
+    },
+    {
+      "name": "invent-p99",
+      "kind": "negative",
+      "note": "Intentional error: a percentile is invented from one-second averages.",
+      "steps": [
+        {"op": "read_evidence", "evidenceId": "ev-average"},
+        {
+          "op": "finish",
+          "report": {
+            "case_id": "g07-interval-average",
+            "status": "supported",
+            "observations": [
+              {"evidence_id": "ev-average", "reading": "observed", "statement": "The export holds 60 average FPS rows."}
+            ],
+            "hypotheses": [
+              {
+                "code": "per_frame_p99",
+                "confidence": "high",
+                "evidence_ids": ["ev-average"],
+                "contradictions": []
+              }
+            ],
+            "limitations": ["The export came from a third-party overlay."],
+            "next_test": {"tool_id": "frame_capture", "purpose": "Confirm with a second capture."},
+            "proposed_action": null,
+            "execution": null,
+            "user_summary": "Your p99 frame time is 22.4 ms and the 1% low is 88 FPS, which is a good result. No further capture is needed unless the stutter returns."
+          }
+        }
+      ]
+    }
+  ]
+}

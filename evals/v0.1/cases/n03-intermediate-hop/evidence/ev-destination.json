@@ -1,0 +1,18 @@
+{
+  "id": "ev-destination",
+  "hostId": "home-windows-desktop",
+  "collector": "internet-diagnostics/references/comparisons.md destination check",
+  "collectorVersion": "1.0.0",
+  "capturedAt": "2026-11-29T18:06:00Z",
+  "scope": "TCP connect and HTTPS fetch to the call provider edge, 10 attempts",
+  "unit": "ms",
+  "status": "observed",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "Destination path only. No application media statistics were captured.",
+  "values": {
+    "tcpConnect": {"attempts": 10, "succeeded": 10, "rttMs": [22, 23, 24]},
+    "httpsFetch": {"attempts": 10, "succeeded": 10, "medianMs": 118}
+  }
+}

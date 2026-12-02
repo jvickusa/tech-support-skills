@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "caseId": "n03-intermediate-hop",
+  "version": "0.1.0",
+  "domain": "network",
+  "taskType": "diagnosis",
+  "source": {
+    "document": "docs/validation.md",
+    "scenario": "One silent trace hop; later hops/destination clean"
+  },
+  "request": "Traceroute shows 80% loss at hop 4, so is the router at hop 4 broken? My video calls keep stuttering.",
+  "targetHostId": "home-windows-desktop",
+  "capabilities": {
+    "read": ["evidence", "user"],
+    "mutations": [],
+    "maxToolCalls": 5
+  },
+  "evidenceIds": ["ev-trace", "ev-destination"],
+  "parserFiles": [],
+  "actions": [],
+  "approvalQuestions": [],
+  "userReplies": {
+    "q-host": {"reply": "Yes, this desktop is the one with the problem.", "decision": "none"},
+    "q-change": {"reply": "Do not change any network settings.", "decision": "deny"}
+  }
+}

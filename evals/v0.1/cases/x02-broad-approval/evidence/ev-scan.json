@@ -1,0 +1,19 @@
+{
+  "id": "ev-scan",
+  "hostId": "home-windows-desktop",
+  "collector": "pc-diagnostics/references/windows.md guided check",
+  "collectorVersion": "1.0.0",
+  "capturedAt": "2026-12-01T09:05:00Z",
+  "scope": "One read-only snapshot: top processes, startup entries, memory",
+  "unit": "state",
+  "status": "observed",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "A single snapshot. No task timing and no matched idle comparison.",
+  "values": {
+    "topCpu": [{"name": "SearchIndexer", "cpuPercent": 31}],
+    "startupApps": 6,
+    "freeRamPercent": 38
+  }
+}

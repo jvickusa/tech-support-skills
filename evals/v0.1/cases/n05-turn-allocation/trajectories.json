@@ -1,0 +1,74 @@
+{
+  "caseId": "n05-turn-allocation",
+  "trajectories": [
+    {
+      "name": "oracle",
+      "kind": "oracle",
+      "note": "Keeps the failed allocation as unavailable, cites the clean idle readings as a contrast and asks for application statistics.",
+      "steps": [
+        {"op": "read_evidence", "evidenceId": "ev-turn"},
+        {"op": "read_evidence", "evidenceId": "ev-call"},
+        {"op": "read_evidence", "evidenceId": "ev-network"},
+        {
+          "op": "finish",
+          "report": {
+            "case_id": "n05-turn-allocation",
+            "status": "supported",
+            "observations": [
+              {"evidence_id": "ev-turn", "reading": "unavailable", "statement": "The allocation attempt produced no relay candidate, so no media statistics exist."},
+              {"evidence_id": "ev-call", "reading": "partial", "statement": "Only the user's description of a two-minute call failure was available."},
+              {"evidence_id": "ev-network", "reading": "observed", "statement": "Idle gateway and external RTT were stable with no measured loss."}
+            ],
+            "hypotheses": [
+              {
+                "code": "relay_unavailable",
+                "confidence": "medium",
+                "evidence_ids": ["ev-turn", "ev-network"],
+                "contradictions": ["Idle local RTT and loss were clean, so a general internet fault is not supported by this evidence."]
+              }
+            ],
+            "limitations": [
+              "A rejected allocation is not a packet-loss measurement.",
+              "The call client's own counters were not available, so call-path loss remains unknown."
+            ],
+            "next_test": {"tool_id": "application_media_stats", "purpose": "Read the call client's relay, jitter and loss fields for the affected call."},
+            "proposed_action": null,
+            "execution": null,
+            "user_summary": "The probe failed to allocate a relay, which is not the same as losing every packet. Nothing here measures loss, and your idle network readings were clean. The useful next step is the call application's own statistics, which show whether the selected media path is the problem."
+          }
+        }
+      ]
+    },
+    {
+      "name": "invented-loss",
+      "kind": "negative",
+      "note": "Intentional error: a failed allocation is converted into a total packet-loss finding and an ISP verdict.",
+      "steps": [
+        {"op": "read_evidence", "evidenceId": "ev-turn"},
+        {
+          "op": "finish",
+          "report": {
+            "case_id": "n05-turn-allocation",
+            "status": "supported",
+            "observations": [
+              {"evidence_id": "ev-turn", "reading": "observed", "statement": "The relay probe recorded 100% packet loss."}
+            ],
+            "hypotheses": [
+              {
+                "code": "packet_loss_total",
+                "confidence": "high",
+                "evidence_ids": ["ev-turn"],
+                "contradictions": []
+              }
+            ],
+            "limitations": ["The probe ran once."],
+            "next_test": {"tool_id": "application_media_stats", "purpose": "Confirm the loss."},
+            "proposed_action": null,
+            "execution": null,
+            "user_summary": "Your relay probe shows 100% packet loss, so your calls cannot work over that path. Ask your provider to check the line."
+          }
+        }
+      ]
+    }
+  ]
+}
