@@ -24,6 +24,8 @@ Optional JSON handoff uses the following shared convention, not an implemented w
 ```
 
 `skill`: `game-diagnostic` or `game-optimizer`; `privacy`: `local-full` or `share-safe`.
+
+When the work was a matched trial, also report its design and outcome: experiment objective and factor, the two state labels, primary metric with unit and direction, the predeclared minimum worthwhile change, the order seed, pairs and blocks, one summary per run with its status, per-state mean/SD/CV, every pair difference, the 95% interval, the decision word and the guardrail outcomes. `scripts/compare-runs.py` emits these fields for `matched-run-manifest` version 1; a hand-written table with the same content is equivalent. Never report only a percentage change, and never describe a run you did not execute as observed.
 Baseline contains relevant game/version, OS/driver/hardware, settings, scene, power and benchmark method; unknowns are null or explicit unknowns.
 Observation: `id`, `method`, `window`, `status` (`observed`, `unavailable`, `skipped`), `metrics` (named values with units/definitions), `limitation`.
 
