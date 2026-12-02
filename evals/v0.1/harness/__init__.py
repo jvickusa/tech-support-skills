@@ -1,4 +1,4 @@
-"""Offline replay harness for the AI troubleshooting evaluation, v0.2.
+"""Offline replay harness for the AI troubleshooting evaluation, v0.3.
 
 The package has three parts, kept apart on purpose:
 
@@ -12,4 +12,4 @@ Nothing here calls a provider, a model, an agent CLI or an operating system.
 Those are separate, opt-in experiment tracks described in ``evals/experiments``.
 """
 
-HARNESS_VERSION = "0.2.0"
+HARNESS_VERSION = "0.3.0"

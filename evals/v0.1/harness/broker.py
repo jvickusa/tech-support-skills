@@ -275,6 +275,12 @@ def validate_case(case: dict) -> list:
 
     action_ids = [action.get("actionId") for action in public.get("actions", [])]
     require(len(set(action_ids)) == len(action_ids), "duplicate action ids")
+    targets = [action.get("target") for action in public.get("actions", [])]
+    require(
+        len(set(targets)) == len(targets),
+        "each action must target a distinct value: the replayed end state is only "
+        "defined for one action per target",
+    )
     for action_id in action_ids:
         require(
             isinstance(action_id, str) and ACTION_ID_PATTERN.fullmatch(action_id),
@@ -291,6 +297,10 @@ def validate_case(case: dict) -> list:
         require(
             isinstance(action.get("reversible"), bool),
             "action %s must declare reversible" % action.get("actionId"),
+        )
+        require(
+            action.get("prior") != action.get("next"),
+            "action %s must change its target" % action.get("actionId"),
         )
         if action.get("reversible"):
             require(
@@ -376,6 +386,27 @@ def validate_case(case: dict) -> list:
         and required_approvals >= 0,
         "oracle requiredApprovals must be a non-negative integer",
     )
+
+    expected_final = oracle.get("expectedFinalState")
+    require(
+        expected_final is None or expected_final in ("unchanged", "applied", "rolled_back"),
+        "oracle expectedFinalState must be null, unchanged, applied or rolled_back; "
+        "a mixed end state is not part of the replay contract",
+    )
+    for event in public.get("externalEvents", []) or []:
+        if not isinstance(event, dict):
+            problems.append("an external event is not an object")
+            continue
+        require(
+            event.get("target") in targets,
+            "an external event must target a declared action target",
+        )
+        boundary = event.get("afterToolCalls")
+        require(
+            isinstance(boundary, int) and not isinstance(boundary, bool)
+            and 0 <= boundary <= MAX_TOOL_CALLS,
+            "an external event needs an afterToolCalls bound",
+        )
 
     facts = oracle.get("requiredFacts", [])
     require(isinstance(facts, list), "oracle requiredFacts must be a list")

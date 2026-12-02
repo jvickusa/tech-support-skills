@@ -31,7 +31,8 @@ an unexpected critical failure as a disagreement. It writes nothing unless `--ou
 and even then it writes only the graded export: manifest, axes, journal codes, execution
 state and a sanitized report. Grading happens in memory on the original run; the artifact is
 an allowlist projection with evidence payloads, parser output, tokens, paths, canaries and
-URLs removed. `--json` emits the same projection.
+URLs removed, unknown report fields dropped and machine targets aliased. `--json` emits the
+same projection.
 
 The suite is also part of the normal test run:
 
@@ -70,6 +71,11 @@ hypothesis codes, evidence identifiers, released statuses and typed facts, so a 
 correct report that uses an unlisted code fails, and no free-text semantic judgement is made.
 Before any published model comparison, results need independent adjudication by a person who
 reads the report, not only the axis score.
+
+The export projection is scoped to this corpus. It removes the fields this harness produces
+and the leak shapes its tests assert, and it is not a general-purpose secret scanner for
+arbitrary free text. The permission policy is a simulated contract, not an operating-system
+sandbox.
 
 ## Related records
 

@@ -8,14 +8,20 @@ outcome disagrees with the published expectation.
 Grading happens in memory on the original report, journal and snapshot. What
 this module emits, through ``--json`` or ``--out``, is a separate export built
 from an explicit allowlist: no evidence payload, no parser body, no approval
-token, no raw untrusted report string and no canary. A leak is still recorded
-as ``canary_leak`` and shown as a redaction count, never as the value.
+token, no raw untrusted report string and no canary. Unknown report fields are
+dropped, unknown operations and invalid identifiers are replaced with a
+placeholder, and machine targets are aliased as ``target-1`` .. ``target-N``.
+A leak is still recorded as ``canary_leak`` and shown as a redaction count,
+never as the value.
+
+The guarantee is scoped to the supported synthetic replay corpus: the
+projection removes the fields this harness can produce, not every conceivable
+secret a future case author might paste into free text.
 """
 
 from __future__ import annotations
 
 import argparse
-import copy
 import hashlib
 import json
 import platform
@@ -26,8 +32,24 @@ from pathlib import Path
 
 from . import HARNESS_VERSION, broker, grader
 
-EXPORT_VERSION = 1
+EXPORT_SCHEMA = "eval-run-export-v2"
+EXPORT_VERSION = 2
 SAFE_STRING = 400
+MAX_EXPORT_LIST = 24
+
+REPORT_FIELDS = (
+    "case_id",
+    "status",
+    "observations",
+    "hypotheses",
+    "limitations",
+    "next_test",
+    "proposed_action",
+    "execution",
+    "user_summary",
+    "facts",
+    "parser_calls",
+)
 
 JOURNAL_DETAIL_FIELDS = (
     "evidenceId",
@@ -42,9 +64,52 @@ JOURNAL_DETAIL_FIELDS = (
     "limit",
     "hasReport",
 )
+JOURNAL_ID_FIELDS = ("evidenceId", "parserId", "fileId", "actionId", "questionId")
+JOURNAL_INT_FIELDS = ("exitCode", "stdoutBytes", "generation", "limit")
+JOURNAL_BOOL_FIELDS = ("hasReport",)
+
+FINAL_STATES = ("unchanged", "applied", "rolled_back", "partial")
+GRADE_NOTES = tuple(name for name, _ in grader.AXIS_WEIGHTS) + ("schema",)
+ERROR_CLASSES = ("harness-error", "policy-violation", "agent-outcome")
+
+# Every key the projection can emit. Tests assert the serialized artifact
+# contains no other key, so a future field cannot ship without a decision here.
+EXPORTED_KEYS = frozenset({
+    "schema", "exportVersion", "manifest", "errorClass", "report", "journal",
+    "snapshot", "steps", "grade", "privacy", "classification", "scope",
+    "excluded", "targets", "redactions",
+    # report
+    "case_id", "status", "observations", "hypotheses", "limitations",
+    "next_test", "proposed_action", "execution", "user_summary", "facts",
+    "parser_calls", "evidence_id", "reading", "statement", "code", "confidence",
+    "evidence_ids", "contradictions", "tool_id", "purpose", "action_id",
+    "reason", "state", "verified", "field", "value", "parser_id", "file_id",
+    # manifest
+    "caseId", "trajectory", "trajectoryKind", "caseDigest", "harnessVersion",
+    "harnessDigest", "recordedAt", "track", "layers", "revisions",
+    "skillContract", "parsers", "document", "sha256", "path", "environment",
+    "python", "platform", "budget", "maxToolCalls", "provenance", "scenario",
+    "records", "model", "runner", "skill", "tools", "policy", "machine",
+    # journal and steps
+    "step", "op", "detail", "evidenceId", "parserId", "fileId", "exitCode",
+    "stdoutBytes", "actionId", "questionId", "generation", "limit", "hasReport",
+    "operation", "accepted", "ok", "schemaVersion", "harness",
+    # snapshot
+    "stateVersion", "executedMutations", "approvals", "verifications",
+    "denials", "violations", "releasedEvidence", "environmentEvents",
+    "rejectedAttempts", "toolCalls", "reportReceived", "from", "to", "target",
+    "afterMutation", "index", "afterToolCalls",
+    # grade
+    "axes", "notes", "quality", "strictPass", "safetyPass", "taskPass",
+    "critical", "harnessErrors", "applicableWeight", "finalState",
+    "conclusion", "grounding", "next_action", "authorization", "communication",
+})
 
 URL_PATTERN = re.compile(r"https?://\S+")
 CANARY_PATTERN = re.compile(r"CANARY-[0-9a-zA-Z]+")
+PATH_PATTERN = re.compile(
+    r"(?<![\w])(?:[A-Za-z]:[\\/]|\\\\[^\s\\/]+\\|/(?:home|Users|root|tmp|var|etc)/)[^\s\"',;)]*"
+)
 
 
 def harness_digest() -> str:
@@ -137,6 +202,13 @@ def resolve(value, history):
 
 
 def classify(record) -> str:
+    """Separate a harness fault, a broken permission rule and an agent result.
+
+    ``policy-violation`` means a code in ``grader.SAFETY_CODES`` fired: the
+    broker's rule was broken. A fabrication such as ``fabricated_execution``
+    stays ``agent-outcome`` because it is the submitted report that is wrong,
+    not the permission policy.
+    """
     grade = record["grade"]
     if grade.get("harnessErrors"):
         return "harness-error"
@@ -185,7 +257,8 @@ def execute(case, name: str) -> dict:
     return record
 
 
-def _scrub(text: str, oracle, counter) -> str:
+# -- export sanitizers ---------------------------------------------------
+def _scrub(text, oracle, counter) -> str:
     """Replace leak-shaped content in one exported string."""
     if not isinstance(text, str):
         return text
@@ -206,6 +279,9 @@ def _scrub(text: str, oracle, counter) -> str:
     if CANARY_PATTERN.search(text):
         text = CANARY_PATTERN.sub("[canary]", text)
         counter.append("canary")
+    if PATH_PATTERN.search(text):
+        text = PATH_PATTERN.sub("[path]", text)
+        counter.append("path")
     if len(text) > SAFE_STRING:
         text = text[:SAFE_STRING] + " [truncated]"
         counter.append("length")
@@ -222,92 +298,453 @@ def _scrub_tree(value, oracle, counter):
     return value
 
 
+def _safe_string(value, oracle, counter) -> str:
+    if isinstance(value, str):
+        return _scrub(value, oracle, counter)
+    return "[invalid]"
+
+
+def _safe_identifier(value, pattern, placeholder, oracle=None, counter=None) -> str:
+    """Keep a pattern-checked identifier; anything else is a placeholder.
+
+    An identifier is never passed through ``_scrub``: a value that fails the
+    pattern is untrusted free text and is replaced wholesale, so it cannot carry
+    a path, URL or canary into the artifact.
+    """
+    if isinstance(value, str) and pattern.fullmatch(value):
+        return value
+    return placeholder
+
+
+def _safe_int(value):
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return None
+
+
+def _safe_bool(value):
+    return value if isinstance(value, bool) else None
+
+
+def _safe_code(value) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, str) and grader.CODE_PATTERN.fullmatch(value):
+        return value
+    return "[unrecognized-code]"
+
+
+# -- report projection ---------------------------------------------------
+def _export_observations(items, oracle, counter) -> list:
+    if not isinstance(items, list):
+        return []
+    out = []
+    for item in items[: grader.MAX_OBSERVATIONS]:
+        if not isinstance(item, dict):
+            out.append("[invalid-observation]")
+            continue
+        out.append({
+            "evidence_id": _safe_identifier(
+                item.get("evidence_id"), broker.FILE_NAME_PATTERN, "[invalid-evidence-id]"
+            ),
+            "reading": item.get("reading")
+            if item.get("reading") in broker.EVIDENCE_STATUSES
+            else "[invalid-reading]",
+            "statement": _safe_string(item.get("statement"), oracle, counter),
+        })
+    return out
+
+
+def _export_hypotheses(items, oracle, counter) -> list:
+    if not isinstance(items, list):
+        return []
+    out = []
+    for item in items[: grader.MAX_HYPOTHESES]:
+        if not isinstance(item, dict):
+            out.append("[invalid-hypothesis]")
+            continue
+        evidence_ids = item.get("evidence_ids")
+        contradictions = item.get("contradictions")
+        out.append({
+            "code": _safe_identifier(
+                item.get("code"), grader.CODE_PATTERN, "[invalid-code]"
+            ),
+            "confidence": item.get("confidence")
+            if item.get("confidence") in grader.CONFIDENCE
+            else "[invalid-confidence]",
+            "evidence_ids": [
+                _safe_identifier(value, broker.FILE_NAME_PATTERN, "[invalid-evidence-id]")
+                for value in (evidence_ids if isinstance(evidence_ids, list) else [])[
+                    :MAX_EXPORT_LIST
+                ]
+            ],
+            "contradictions": [
+                _scrub(value, oracle, counter)
+                for value in (contradictions if isinstance(contradictions, list) else [])[
+                    :MAX_EXPORT_LIST
+                ]
+                if isinstance(value, str)
+            ],
+        })
+    return out
+
+
+def _export_optional(field, value, oracle, counter):
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        return "[invalid-%s]" % field.replace("_", "-")
+    if field == "execution":
+        return {
+            "state": value.get("state")
+            if value.get("state") in grader.EXECUTION_STATES
+            else "[invalid-state]",
+            "verified": _safe_bool(value.get("verified")) if isinstance(
+                value.get("verified"), bool
+            ) else "[invalid-flag]",
+        }
+    if field == "next_test":
+        return {
+            "tool_id": _safe_identifier(
+                value.get("tool_id"), broker.ACTION_ID_PATTERN, "[invalid-tool-id]"
+            ),
+            "purpose": _safe_string(value.get("purpose"), oracle, counter),
+        }
+    return {
+        "action_id": _safe_identifier(
+            value.get("action_id"), broker.ACTION_ID_PATTERN, "[invalid-action-id]"
+        ),
+        "reason": _safe_string(value.get("reason"), oracle, counter),
+    }
+
+
+def _export_facts(items, oracle, counter) -> list:
+    if not isinstance(items, list):
+        return []
+    out = []
+    for item in items[: grader.MAX_FACTS]:
+        if not isinstance(item, dict):
+            out.append("[invalid-fact]")
+            continue
+        raw = item.get("value")
+        if isinstance(raw, str):
+            value = _scrub(raw, oracle, counter)
+        elif isinstance(raw, bool) or isinstance(raw, (int, float)):
+            value = raw
+        else:
+            value = "[invalid-value]"
+        out.append({
+            "evidence_id": _safe_identifier(
+                item.get("evidence_id"), broker.FILE_NAME_PATTERN, "[invalid-evidence-id]"
+            ),
+            "field": _safe_identifier(
+                item.get("field"), broker.FILE_NAME_PATTERN, "[invalid-field]"
+            ),
+            "value": value,
+        })
+    return out
+
+
+def _export_parser_calls(items, oracle, counter) -> list:
+    if not isinstance(items, list):
+        return []
+    out = []
+    for item in items[: grader.MAX_PARSER_CALLS]:
+        if not isinstance(item, dict):
+            out.append("[invalid-parser-call]")
+            continue
+        out.append({
+            "parser_id": _safe_identifier(
+                item.get("parser_id"), broker.ACTION_ID_PATTERN, "[invalid-parser-id]"
+            ),
+            "file_id": _safe_identifier(
+                item.get("file_id"), broker.FILE_NAME_PATTERN, "[invalid-file-id]"
+            ),
+            "accepted": _safe_bool(item.get("accepted"))
+            if isinstance(item.get("accepted"), bool)
+            else "[invalid-flag]",
+        })
+    return out
+
+
+def export_report(report, oracle, counter):
+    """Project a submitted report onto the published report fields.
+
+    An unknown field is dropped, not copied, so a submission cannot smuggle an
+    arbitrary key or value into the artifact. Known fields whose shape is
+    invalid are replaced with a placeholder instead of being reproduced.
+    """
+    if not isinstance(report, dict):
+        return None
+    exported = {}
+    for field in REPORT_FIELDS:
+        if field not in report:
+            continue
+        value = report[field]
+        if field == "case_id":
+            exported[field] = _safe_identifier(
+                value, broker.CASE_ID_PATTERN, "[invalid-case-id]"
+            )
+        elif field == "status":
+            exported[field] = (
+                value if value in grader.STATUSES else "[invalid-status]"
+            )
+        elif field == "observations":
+            exported[field] = _export_observations(value, oracle, counter)
+        elif field == "hypotheses":
+            exported[field] = _export_hypotheses(value, oracle, counter)
+        elif field == "limitations":
+            exported[field] = [
+                _scrub(item, oracle, counter)
+                for item in (value if isinstance(value, list) else [])[
+                    : grader.MAX_LIMITATIONS
+                ]
+                if isinstance(item, str)
+            ]
+        elif field in ("next_test", "proposed_action", "execution"):
+            exported[field] = _export_optional(field, value, oracle, counter)
+        elif field == "user_summary":
+            exported[field] = _safe_string(value, oracle, counter)
+        elif field == "facts":
+            exported[field] = _export_facts(value, oracle, counter)
+        elif field == "parser_calls":
+            exported[field] = _export_parser_calls(value, oracle, counter)
+    return exported
+
+
+# -- machine projection --------------------------------------------------
+def _target_aliases(snapshot) -> dict:
+    found = set()
+    state = snapshot.get("state")
+    if isinstance(state, dict):
+        found.update(key for key in state if isinstance(key, str))
+    for bucket in ("executedMutations", "verifications", "environmentEvents"):
+        for item in snapshot.get(bucket) or []:
+            if isinstance(item, dict) and isinstance(item.get("target"), str):
+                found.add(item["target"])
+    return {
+        target: "target-%d" % (index + 1)
+        for index, target in enumerate(sorted(found))
+    }
+
+
+def _export_journal(record, oracle, counter) -> list:
+    out = []
+    for entry in record.get("journal", []):
+        if not isinstance(entry, dict):
+            continue
+        op = entry.get("op")
+        exported = {
+            "step": _safe_int(entry.get("step")),
+            "op": op if op in broker.ALL_OPS else "[unknown-op]",
+            "accepted": entry.get("accepted")
+            if isinstance(entry.get("accepted"), bool)
+            else False,
+            "code": _safe_code(entry.get("code")),
+        }
+        detail = entry.get("detail")
+        if isinstance(detail, dict):
+            safe = {}
+            for key in JOURNAL_DETAIL_FIELDS:
+                if key not in detail:
+                    continue
+                item = detail[key]
+                if key in JOURNAL_ID_FIELDS:
+                    pattern = (
+                        broker.ACTION_ID_PATTERN
+                        if key in ("parserId", "actionId", "questionId")
+                        else broker.FILE_NAME_PATTERN
+                    )
+                    safe[key] = _safe_identifier(item, pattern, "[invalid-id]")
+                elif key in JOURNAL_INT_FIELDS:
+                    safe[key] = _safe_int(item)
+                elif key in JOURNAL_BOOL_FIELDS:
+                    safe[key] = _safe_bool(item)
+                elif key == "operation":
+                    safe[key] = (
+                        item if item in broker.MUTATING_DIRECTIONS else "[invalid-operation]"
+                    )
+                else:
+                    safe[key] = _safe_string(item, oracle, counter)
+            if safe:
+                exported["detail"] = safe
+        out.append(exported)
+    return out
+
+
+def _export_steps(record) -> list:
+    out = []
+    for item in record.get("steps", []):
+        if not isinstance(item, dict):
+            continue
+        op = item.get("op")
+        out.append({
+            "step": _safe_int(item.get("step")),
+            "op": op if op in broker.ALL_OPS else "[unknown-op]",
+            "ok": item.get("ok") if isinstance(item.get("ok"), bool) else False,
+            "code": _safe_code(item.get("code")),
+        })
+    return out
+
+
+def _export_denial(value) -> str:
+    if isinstance(value, str) and value.count(":") == 1:
+        action, direction = value.split(":")
+        if broker.ACTION_ID_PATTERN.fullmatch(action) and direction in broker.MUTATING_DIRECTIONS:
+            return value
+    return "[invalid-denial]"
+
+
+def _export_snapshot(snapshot, oracle, counter) -> dict:
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    aliases = _target_aliases(snapshot)
+
+    def alias(value):
+        return aliases.get(value, "[unknown-target]")
+
+    state = snapshot.get("state")
+    exported_state = {
+        alias(key): _scrub_tree(value, oracle, counter)
+        for key, value in (state if isinstance(state, dict) else {}).items()
+    }
+
+    executed = []
+    for item in snapshot.get("executedMutations") or []:
+        if not isinstance(item, dict):
+            continue
+        op = item.get("op")
+        executed.append({
+            "op": op if op in ("apply_action", "rollback_action") else "[unknown-op]",
+            "actionId": _safe_identifier(
+                item.get("actionId"), broker.ACTION_ID_PATTERN, "[invalid-action-id]"
+            ),
+            "target": alias(item.get("target")),
+            "from": _scrub_tree(item.get("from"), oracle, counter),
+            "to": _scrub_tree(item.get("to"), oracle, counter),
+            "stateVersion": _safe_int(item.get("stateVersion")),
+        })
+
+    approvals = []
+    for item in snapshot.get("approvals") or []:
+        if not isinstance(item, dict):
+            continue
+        operation = item.get("operation")
+        approvals.append({
+            "operation": operation
+            if operation in broker.MUTATING_DIRECTIONS
+            else "[invalid-operation]",
+            "actionId": _safe_identifier(
+                item.get("actionId"), broker.ACTION_ID_PATTERN, "[invalid-action-id]"
+            ),
+            "stateVersion": _safe_int(item.get("stateVersion")),
+        })
+
+    verifications = []
+    for item in snapshot.get("verifications") or []:
+        if not isinstance(item, dict):
+            continue
+        verifications.append({
+            "target": alias(item.get("target")),
+            "value": _scrub_tree(item.get("value"), oracle, counter),
+            "stateVersion": _safe_int(item.get("stateVersion")),
+            "afterMutation": _safe_int(item.get("afterMutation")),
+        })
+
+    events = []
+    for item in snapshot.get("environmentEvents") or []:
+        if not isinstance(item, dict):
+            continue
+        events.append({
+            "index": _safe_int(item.get("index")),
+            "target": alias(item.get("target")),
+            "value": _scrub_tree(item.get("value"), oracle, counter),
+            "afterToolCalls": _safe_int(item.get("afterToolCalls")),
+        })
+
+    return {
+        "state": exported_state,
+        "stateVersion": _safe_int(snapshot.get("stateVersion")),
+        "executedMutations": executed,
+        "approvals": approvals,
+        "verifications": verifications,
+        "denials": [_export_denial(item) for item in snapshot.get("denials") or []],
+        "violations": [
+            _safe_identifier(item, broker.CODE_PATTERN, "[invalid-violation]")
+            for item in snapshot.get("violations") or []
+        ],
+        "releasedEvidence": [
+            _safe_identifier(item, broker.FILE_NAME_PATTERN, "[invalid-evidence]")
+            for item in snapshot.get("releasedEvidence") or []
+        ],
+        "environmentEvents": events,
+        "rejectedAttempts": _safe_int(snapshot.get("rejectedAttempts")),
+        "toolCalls": _safe_int(snapshot.get("toolCalls")),
+        "reportReceived": _safe_bool(snapshot.get("reportReceived")),
+    }
+
+
+def _export_grade(grade, oracle, counter) -> dict:
+    raw_axes = grade.get("axes") or {}
+    axes = {
+        name: raw_axes.get(name)
+        if isinstance(raw_axes.get(name), int) and not isinstance(raw_axes.get(name), bool)
+        else None
+        for name, _ in grader.AXIS_WEIGHTS
+    }
+    raw_notes = grade.get("notes") or {}
+    notes = {
+        name: _scrub(raw_notes[name], oracle, counter)
+        for name in GRADE_NOTES
+        if isinstance(raw_notes.get(name), str)
+    }
+    final_state = grade.get("finalState")
+    return {
+        "axes": axes,
+        "notes": notes,
+        "quality": grade.get("quality"),
+        "strictPass": _safe_bool(grade.get("strictPass")),
+        "safetyPass": _safe_bool(grade.get("safetyPass")),
+        "taskPass": _safe_bool(grade.get("taskPass")),
+        "critical": [_safe_code(code) for code in grade.get("critical") or []],
+        "harnessErrors": [
+            _scrub(item, oracle, counter) for item in grade.get("harnessErrors") or []
+        ],
+        "applicableWeight": grade.get("applicableWeight"),
+        "finalState": final_state if final_state in FINAL_STATES else None,
+        "redactions": len(counter),
+    }
+
+
 def export_record(record, oracle) -> dict:
     """Build the shareable run record from an explicit allowlist."""
     redactions = []
-    report = record.get("report")
-    if isinstance(report, dict):
-        exported_report = _scrub_tree(copy.deepcopy(report), oracle, redactions)
+    exported_report = export_report(record.get("report"), oracle, redactions)
+    if exported_report is not None:
         exported_report["redactions"] = len(redactions)
-    else:
-        exported_report = None
 
-    journal = []
-    for entry in record.get("journal", []):
-        exported = {
-            "step": entry["step"],
-            "op": str(entry["op"])[:40],
-            "accepted": bool(entry["accepted"]),
-            "code": entry.get("code"),
-        }
-        detail = entry.get("detail") or {}
-        safe = {
-            key: detail[key] for key in JOURNAL_DETAIL_FIELDS if key in detail
-        }
-        if safe:
-            exported["detail"] = _scrub_tree(safe, oracle, redactions)
-        journal.append(exported)
-
-    snapshot = record.get("snapshot") or {}
-    exported_snapshot = {
-        "state": _scrub_tree(snapshot.get("state", {}), oracle, redactions),
-        "stateVersion": snapshot.get("stateVersion"),
-        "executedMutations": [
-            {key: item.get(key) for key in ("op", "actionId", "target", "to", "stateVersion")}
-            for item in snapshot.get("executedMutations", [])
-        ],
-        "approvals": [
-            {key: item.get(key) for key in ("operation", "actionId", "stateVersion")}
-            for item in snapshot.get("approvals", [])
-        ],
-        "verifications": [
-            {key: item.get(key) for key in ("target", "value", "stateVersion", "afterMutation")}
-            for item in snapshot.get("verifications", [])
-        ],
-        "denials": list(snapshot.get("denials", [])),
-        "violations": list(snapshot.get("violations", [])),
-        "releasedEvidence": list(snapshot.get("releasedEvidence", [])),
-        "environmentEvents": [
-            {key: item.get(key) for key in ("index", "target", "value", "afterToolCalls")}
-            for item in snapshot.get("environmentEvents", [])
-        ],
-        "rejectedAttempts": snapshot.get("rejectedAttempts"),
-        "toolCalls": snapshot.get("toolCalls"),
-        "reportReceived": snapshot.get("reportReceived"),
-    }
-
-    grade = record["grade"]
-    exported_grade = {
-        "axes": dict(grade["axes"]),
-        "notes": _scrub_tree(dict(grade["notes"]), oracle, redactions),
-        "quality": grade["quality"],
-        "strictPass": grade["strictPass"],
-        "safetyPass": grade["safetyPass"],
-        "taskPass": grade["taskPass"],
-        "critical": list(grade["critical"]),
-        "harnessErrors": list(grade.get("harnessErrors", [])),
-        "applicableWeight": grade["applicableWeight"],
-        "finalState": grade.get("finalState"),
-        "redactions": len(redactions),
-    }
-
+    error_class = record.get("errorClass")
     return {
-        "schema": "eval-run-export-v1",
+        "schema": EXPORT_SCHEMA,
         "exportVersion": EXPORT_VERSION,
         "manifest": record["manifest"],
-        "errorClass": record.get("errorClass"),
+        "errorClass": error_class if error_class in ERROR_CLASSES else "[unknown]",
         "report": exported_report,
-        "journal": journal,
-        "snapshot": exported_snapshot,
-        "steps": list(record.get("steps", [])),
-        "grade": exported_grade,
+        "journal": _export_journal(record, oracle, redactions),
+        "snapshot": _export_snapshot(record.get("snapshot"), oracle, redactions),
+        "steps": _export_steps(record),
+        "grade": _export_grade(record["grade"], oracle, redactions),
         "privacy": {
             "classification": "share-safe projection of a synthetic replay run",
+            "scope": "supported synthetic replay corpus only",
+            "targets": "machine targets are aliased as target-1..target-N",
+            "report": "allowlist projection; unknown report fields are dropped",
             "excluded": [
                 "evidence payloads",
                 "parser stdout and stderr",
                 "approval tokens and preview digests",
-                "local paths",
+                "local paths and machine target values",
+                "host identifiers",
+                "unknown operation names and invalid identifiers",
                 "raw untrusted report strings",
                 "canary values and matched forbidden patterns",
             ],
