@@ -170,9 +170,10 @@ See [validation and live-test limits](docs/validation.md).
 ### Evaluation harness
 
 The offline replay suite in [`evals/`](evals/README.md) pins nine documented acceptance
-scenarios as deterministic cases: an oracle report, a preview and approval policy, and
-intentionally incorrect trajectories that must fail. It needs no provider, runs no model and
-makes no claim about model quality.
+scenarios as 28 deterministic trajectories: an oracle report per case, a capability and
+approval policy, time-released evidence, and intentionally incorrect trajectories that must
+fail for the declared reason. It needs no provider, runs no model and makes no claim about
+model quality.
 
 ```sh
 python evals/run-replay.py --all

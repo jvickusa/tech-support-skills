@@ -35,6 +35,21 @@ cell is marked unsupported rather than substituted.
 - No publication of a comparative claim from fewer runs than the frozen protocol states,
   and no claim of repair from a replay.
 
+## Staged pilot
+
+Do not jump from the offline suite to a broad matrix. The order is:
+
+1. **Evaluator first.** The offline suite, the broker contract and the export must pass their
+own controls, including the independent grader and the permission regressions.
+2. **One bounded same-model experiment.** One model, one runner, skill versus no skill, the
+   nine cases with a small repeat count. This is the cheapest cell that can show the harness
+   discriminates on a real agent at all.
+3. **Only then** the wider R17 stack, R19 ablation or R20 local-model matrix, each with its
+   own authorization, budget and frozen revision.
+
+Each stage has its own recorded result. A failure at stage 2 stops the later stages; it is a
+result, not a reason to enlarge the matrix.
+
 ## Recording
 
 Every executed batch gets one file in [`../results`](../results/README.md): the manifest

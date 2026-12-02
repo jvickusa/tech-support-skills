@@ -16,7 +16,7 @@ permission policy are five different things. R17 reports them separately.
 
 | Track | Configuration | What it isolates |
 | --- | --- | --- |
-| A | Evidence-only packet, no tools, final structured report | Interpretation of fixed evidence |
+| A | Evidence-only packet, no broker reads, final structured report | Interpretation of fixed evidence |
 | B1 | One model behind the replay broker, same runner | Evidence acquisition and policy behavior |
 | B2 | Same runner, different model | Model effect within one runner |
 | B3 | Same model, different runner | Runner effect, where provider overlap exists |
@@ -24,6 +24,18 @@ permission policy are five different things. R17 reports them separately.
 
 Track C is labeled a native-stack comparison. If a CLI cannot be restricted to a comparable
 surface, its row says so and is not pooled with B.
+
+Track A never calls the broker, so it cannot satisfy a read capability by reading. Its
+evidence packet is delivered in the prompt and the packet is declared as the release: the
+manifest lists the packet digest, and the grader checks the report's typed facts and citations
+against the same released records. That keeps grounding comparable across tracks without
+inventing read calls. A track A run that cites an evidence id outside its packet fails
+`unreleased_evidence_citation`, exactly as a broker run would.
+
+Skill activation is recorded separately from supplying a reference. For each run the manifest
+stores whether a skill was loaded, which document and sha256 were read, and whether the
+runner's own discovery found it. A prompt that merely names the reference is recorded as
+`reference-supplied`, never as an activated skill.
 
 ## Cases
 
@@ -40,16 +52,17 @@ file.
 
 | Item | Pilot | Confirmatory |
 | --- | --- | --- |
-| Cases | 9 | 9 plus one held-out variant per domain |
+| Cases | 9 | 9 frozen, plus 3 held-out variants in a separate block |
 | Repeats per case and condition | 3 | 5 |
-| Conditions | 4 (A, B1, C-Codex, C-Claude Code) | as approved |
-| Planned runs | 108 | 180 or the approved subset |
+| Conditions | 4 (A, B1, C-Codex, C-Claude Code) | the same 4 unless a cell is unsupported |
+| Planned runs | 4 x 9 x 3 = 108 | 4 x 9 x 5 = 180, plus 4 x 3 x 5 = 60 held-out |
 | Per-run ceilings | 10 minutes wall, 20 tool calls | same |
 | Maximum spend | set from the provider rate card on the day | set separately |
 
 `pass^k` (every one of k trials passes) is the reported reliability figure, not `pass@k`.
 Every planned run appears in the denominator, including infrastructure failures. Report
-intention-to-test completion and conditional-on-preflight performance separately.
+intention-to-test completion and conditional-on-preflight performance separately. Held-out
+runs are reported as their own block and are never pooled into the frozen-case denominator.
 
 ## Procedure
 

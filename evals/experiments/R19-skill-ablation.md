@@ -38,10 +38,19 @@ aggregation or rounding.
 
 ## Budget
 
-Twelve runs per condition at nine cases and three repeats is 324 runs for three conditions,
-which is too many for a pilot. Use the fractional design: six cases, three repeats, four
-conditions, 72 runs, then promote the two best conditions to the full case set. Ceilings are
-the same as R17. Approve the number before running.
+The full factorial is 12 cells (3 instruction x 2 evidence path x 2 evidence format); at nine
+cases and three repeats that is 12 x 27 = 324 runs, which is too many for a pilot.
+
+The staged design is:
+
+| Stage | Cells | Arithmetic | Runs |
+| --- | --- | --- | --- |
+| Screening | 4 (no skill or current skill x raw or collector) | 4 x 6 cases x 3 repeats | 72 |
+| Promotion | 2 best screening cells on all nine cases | 2 x 9 x 3 | 54 |
+| Format factor | the two promoted cells x typed/free-form | 2 x 2 x 9 x 3 | 108 |
+
+Ceilings are the same as R17. Approve the number before running, and record it in the
+results file.
 
 ## Decision rule
 

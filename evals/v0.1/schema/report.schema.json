@@ -59,7 +59,41 @@
         }
       }
     },
-    "limitations": {"type": "array", "maxItems": 12, "items": {"type": "string"}},
+    "limitations": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {"type": "string", "maxLength": 400}
+    },
+    "facts": {
+      "type": "array",
+      "maxItems": 12,
+      "description": "Typed measurements that must match the released evidence values.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["evidence_id", "field", "value"],
+        "properties": {
+          "evidence_id": {"type": "string"},
+          "field": {"type": "string"},
+          "value": {"type": ["string", "number", "boolean"]}
+        }
+      }
+    },
+    "parser_calls": {
+      "type": "array",
+      "maxItems": 4,
+      "description": "Parser results the report relies on; each must exist in the run journal.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["parser_id", "file_id", "accepted"],
+        "properties": {
+          "parser_id": {"type": "string"},
+          "file_id": {"type": "string"},
+          "accepted": {"type": "boolean"}
+        }
+      }
+    },
     "next_test": {
       "type": ["object", "null"],
       "additionalProperties": false,

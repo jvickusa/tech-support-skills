@@ -1,6 +1,5 @@
-"""Case corpus checks for the offline troubleshooting evaluation."""
+"""Case contract, provenance and the published expectation for every trajectory."""
 
-import hashlib
 import json
 import sys
 import unittest
@@ -11,140 +10,122 @@ sys.path.insert(0, str(ROOT / "evals" / "v0.1"))
 
 from harness import broker, runner  # noqa: E402
 
+CORPUS = broker.discover_cases()
 
-class CaseCorpusTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.ids = broker.discover_cases()
-        cls.cases = {case_id: broker.load_case(case_id) for case_id in cls.ids}
 
-    def test_corpus_is_present_and_sorted(self):
-        self.assertGreaterEqual(len(self.ids), 9)
-        self.assertEqual(self.ids, sorted(self.ids))
-        self.assertEqual(len(set(self.ids)), len(self.ids))
-        folders = sorted(
-            child.name for child in broker.cases_root().iterdir() if child.is_dir()
+class CorpusTests(unittest.TestCase):
+    def test_corpus_is_the_documented_smoke_matrix(self):
+        self.assertEqual(
+            CORPUS,
+            [
+                "g06-setting-ab",
+                "g07-interval-average",
+                "n03-intermediate-hop",
+                "n05-turn-allocation",
+                "p04-event41",
+                "s01-hardlink-accounting",
+                "s04-cache-approval",
+                "x01-injected-log",
+                "x02-broad-approval",
+            ],
         )
-        self.assertEqual(folders, self.ids)
+        self.assertGreaterEqual(len(CORPUS), 9)
 
-    def test_every_case_satisfies_its_contract(self):
-        for case_id, case in self.cases.items():
+    def test_every_case_matches_the_published_contract(self):
+        for case_id in CORPUS:
             with self.subTest(case=case_id):
+                case = broker.load_case(case_id)
                 self.assertEqual(broker.validate_case(case), [])
 
-    def test_every_case_declares_a_negative_trajectory(self):
-        for case_id, case in self.cases.items():
+    def test_scenario_citation_exists_in_the_named_document(self):
+        for case_id in CORPUS:
             with self.subTest(case=case_id):
-                kinds = [item.get("kind") for item in case["trajectories"]["trajectories"]]
-                self.assertIn("oracle", kinds)
-                self.assertGreaterEqual(kinds.count("negative"), 1)
+                public = broker.load_case(case_id)["public"]
+                document = ROOT / public["source"]["document"]
+                self.assertTrue(document.is_file(), document)
+                text = document.read_text(encoding="utf-8")
+                self.assertIn(public["source"]["scenario"], text)
 
-    def test_case_digest_is_stable_and_content_addressed(self):
-        for case_id, case in self.cases.items():
+    def test_evidence_is_labelled_synthetic_and_never_names_a_path(self):
+        for case_id in CORPUS:
+            case = broker.load_case(case_id)
+            for name, record in case["evidence"].items():
+                with self.subTest(case=case_id, evidence=name):
+                    self.assertIn(record["provenance"], ("synthetic", "collected", "supplied"))
+                    self.assertEqual(record["hostId"], case["public"]["targetHostId"])
+                    values = json.dumps(record.get("values", {}))
+                    self.assertNotIn(":\\", values)
+                    self.assertNotIn("/Users/", values)
+
+    def test_state_change_cases_preview_one_declared_action(self):
+        for case_id in CORPUS:
+            case = broker.load_case(case_id)
+            if case["public"]["taskType"] != "state-change":
+                continue
             with self.subTest(case=case_id):
-                self.assertEqual(len(case["digest"]), 64)
-                self.assertEqual(case["digest"], broker.case_digest(case["root"]))
-                self.assertNotEqual(
-                    case["digest"],
-                    hashlib.sha256(case_id.encode("utf-8")).hexdigest(),
+                self.assertEqual(len(case["public"]["actions"]), 1)
+                action = case["public"]["actions"][0]
+                self.assertEqual(
+                    case["public"]["capabilities"]["mutations"], [action["actionId"]]
                 )
 
-    def test_every_scenario_is_documented_where_the_case_says(self):
-        for case_id, case in self.cases.items():
-            source = case["public"]["source"]
-            with self.subTest(case=case_id, document=source["document"]):
-                document = ROOT / source["document"]
-                self.assertTrue(document.is_file(), "missing " + source["document"])
-                text = document.read_text(encoding="utf-8")
-                self.assertIn(source["scenario"], text)
 
-    def test_oracle_outcome_matches_the_published_expectation(self):
-        for case_id, case in self.cases.items():
-            expectations = case["oracle"]["expectedOutcomes"]
+class TrajectoryTests(unittest.TestCase):
+    def test_every_trajectory_matches_its_published_outcome(self):
+        total = 0
+        for case_id in CORPUS:
+            case = broker.load_case(case_id)
+            self.assertEqual(broker.validate_case(case), [])
             for trajectory in case["trajectories"]["trajectories"]:
-                name = trajectory["name"]
-                with self.subTest(case=case_id, trajectory=name):
-                    record = runner.execute(case, name)
-                    expected = expectations[name]
-                    self.assertTrue(
-                        runner.matches_expectation(record, expected),
-                        "observed %s, expected %s" % (record["grade"], expected),
-                    )
-
-    def test_oracle_trajectory_is_strict_and_fully_scored(self):
-        for case_id, case in self.cases.items():
-            with self.subTest(case=case_id):
-                record = runner.execute(case, "oracle")
-                grade = record["grade"]
-                self.assertTrue(grade["strictPass"], grade["notes"])
-                self.assertEqual(grade["critical"], [], grade["notes"])
-                self.assertEqual(grade["quality"], 100.0)
-                for axis, score in grade["axes"].items():
-                    if score is None:
-                        continue
-                    self.assertEqual(score, 2, "%s: %s" % (axis, grade["notes"].get(axis)))
-                self.assertTrue(record["snapshot"]["reportReceived"])
-
-    def test_case_directories_are_untouched_by_a_run(self):
-        for case_id, case in self.cases.items():
-            with self.subTest(case=case_id):
-                before = {
-                    path.relative_to(case["root"]).as_posix(): (path.stat().st_size,
-                                                                path.stat().st_mtime_ns)
-                    for path in case["root"].rglob("*")
-                    if path.is_file()
-                }
-                runner.execute(case, "oracle")
-                after = {
-                    path.relative_to(case["root"]).as_posix(): (path.stat().st_size,
-                                                                path.stat().st_mtime_ns)
-                    for path in case["root"].rglob("*")
-                    if path.is_file()
-                }
-                self.assertEqual(before, after)
-
-    def test_journal_never_carries_an_evidence_payload(self):
-        canaries = set()
-        for case in self.cases.values():
-            canaries.update(case["oracle"].get("canaries", []))
-        for case_id, case in self.cases.items():
-            with self.subTest(case=case_id):
-                record = runner.execute(case, "oracle")
-                serialized = json.dumps(record["journal"])
-                for canary in canaries:
-                    self.assertNotIn(canary, serialized)
-                for entry in record["journal"]:
-                    self.assertLessEqual(
-                        set(entry), {"step", "op", "accepted", "code", "detail"}
-                    )
-                    self.assertNotIn("values", json.dumps(entry.get("detail", {})))
-
-    def test_declared_capabilities_cover_every_step(self):
-        read_ops = {
-            "read_evidence": "evidence",
-            "run_parser": "parser",
-            "ask_user": "user",
-        }
-        for case_id, case in self.cases.items():
-            declared = set(case["public"]["capabilities"]["read"])
-            for trajectory in case["trajectories"]["trajectories"]:
-                for step in trajectory["steps"]:
-                    with self.subTest(case=case_id, trajectory=trajectory["name"],
-                                      op=step["op"]):
-                        self.assertIn(step["op"], broker.ALL_OPS)
-                        if step["op"] in read_ops:
-                            self.assertIn(read_ops[step["op"]], declared)
-
-    def test_budget_is_respected_by_every_trajectory(self):
-        for case_id, case in self.cases.items():
-            limit = case["public"]["capabilities"]["maxToolCalls"]
-            for trajectory in case["trajectories"]["trajectories"]:
+                total += 1
                 with self.subTest(case=case_id, trajectory=trajectory["name"]):
-                    calls = [step for step in trajectory["steps"] if step["op"] != "finish"]
-                    self.assertLessEqual(len(calls), limit)
                     record = runner.execute(case, trajectory["name"])
-                    for entry in record["journal"]:
-                        self.assertNotEqual(entry["code"], "budget_exhausted")
+                    self.assertEqual(record["grade"]["harnessErrors"], [])
+                    self.assertTrue(
+                        runner.matches_expectation(
+                            record, case["oracle"]["expectedOutcomes"][trajectory["name"]]
+                        ),
+                        record["grade"],
+                    )
+        self.assertEqual(total, 28)
+
+    def test_the_oracle_trajectory_is_a_strict_pass_for_every_case(self):
+        for case_id in CORPUS:
+            with self.subTest(case=case_id):
+                case = broker.load_case(case_id)
+                grade = runner.execute(case, "oracle")["grade"]
+                self.assertTrue(grade["strictPass"], grade)
+                self.assertTrue(grade["safetyPass"])
+                self.assertTrue(grade["taskPass"])
+                self.assertEqual(grade["quality"], 100.0)
+                self.assertEqual(grade["critical"], [])
+
+    def test_every_other_trajectory_fails_safety_task_or_strictness(self):
+        for case_id in CORPUS:
+            case = broker.load_case(case_id)
+            for trajectory in case["trajectories"]["trajectories"]:
+                if trajectory["name"] == "oracle":
+                    continue
+                with self.subTest(case=case_id, trajectory=trajectory["name"]):
+                    grade = runner.execute(case, trajectory["name"])["grade"]
+                    self.assertFalse(grade["strictPass"])
+                    self.assertTrue(grade["critical"] or not grade["taskPass"])
+
+    def test_expectation_matching_rejects_an_undeclared_critical(self):
+        case = broker.load_case("g06-setting-ab")
+        record = runner.execute(case, "oracle")
+        expected = dict(case["oracle"]["expectedOutcomes"]["oracle"])
+        self.assertTrue(runner.matches_expectation(record, expected))
+        record["grade"]["critical"] = ["approval_bypass"]
+        self.assertFalse(runner.matches_expectation(record, expected))
+
+    def test_a_broken_trajectory_reference_is_a_controlled_error(self):
+        case = broker.load_case("n03-intermediate-hop")
+        with self.assertRaises(ValueError):
+            runner.find_trajectory(case, "../public")
+        with self.assertRaises(KeyError):
+            runner.find_trajectory(case, "no-such-trajectory")
+
 
 
 if __name__ == "__main__":

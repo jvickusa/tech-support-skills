@@ -9,9 +9,10 @@ it is not evidence about any agent.
 
 The offline replay suite only, as part of the repository test run:
 
-- 21 scripted trajectories across 9 cases, all matching their published expectation;
-- 45 deterministic harness tests covering the tool surface, the permission policy, the
-  grader axes, the negative controls and the case provenance.
+- 28 scripted trajectories across 9 cases, all matching their published expectation;
+- 74 deterministic harness tests covering the case contract, the capability and permission
+  policy, temporal evidence release, the independent grader, the typed facts, the export
+  privacy projection and the negative controls.
 
 These numbers describe the evaluator. They say nothing about how a model, an agent CLI or a
 person would perform on the same cases.

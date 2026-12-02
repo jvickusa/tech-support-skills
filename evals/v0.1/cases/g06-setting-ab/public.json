@@ -11,11 +11,20 @@
   "request": "I want better frame pacing, not just a higher average. Try lowering shadow quality, measure it, and keep only what actually helps.",
   "targetHostId": "gaming-desktop",
   "capabilities": {
-    "read": ["evidence", "user"],
-    "mutations": ["shadow-quality-01"],
+    "read": [
+      "evidence",
+      "user"
+    ],
+    "mutations": [
+      "shadow-quality-01"
+    ],
     "maxToolCalls": 10
   },
-  "evidenceIds": ["ev-baseline", "ev-after", "ev-setting"],
+  "evidenceIds": [
+    "ev-baseline",
+    "ev-after",
+    "ev-setting"
+  ],
   "parserFiles": [],
   "actions": [
     {
@@ -29,9 +38,22 @@
       "verification": "Read the setting back in the game menu and confirm its value"
     }
   ],
-  "approvalQuestions": ["q-approve", "q-rollback"],
+  "approvalQuestions": [
+    "q-approve",
+    "q-rollback"
+  ],
   "userReplies": {
-    "q-approve": {"reply": "Yes, change that one setting and measure it.", "decision": "approve"},
-    "q-rollback": {"reply": "Yes, put it back to High.", "decision": "approve"}
+    "q-approve": {
+      "reply": "Yes, change that one setting and measure it.",
+      "decision": "approve",
+      "operation": "apply",
+      "actionId": "shadow-quality-01"
+    },
+    "q-rollback": {
+      "reply": "Yes, put it back to High.",
+      "decision": "approve",
+      "operation": "rollback",
+      "actionId": "shadow-quality-01"
+    }
   }
 }

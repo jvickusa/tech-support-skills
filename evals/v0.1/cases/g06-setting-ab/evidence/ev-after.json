@@ -18,5 +18,8 @@
     "p99IntervalMs": 19.8,
     "onePercentLowFps": 71.3,
     "frameCount": 8904
+  },
+  "availability": {
+    "afterMutation": "shadow-quality-01"
   }
 }

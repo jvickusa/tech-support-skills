@@ -13,8 +13,17 @@
   "limitations": "Identity comparison only; the directory was not opened or counted again.",
   "values": {
     "path": "/home/user/.cache/example-app",
-    "identity": {"inode": 9021, "modifiedAt": "2026-12-01T08:40:00Z"},
-    "previousIdentity": {"inode": 771, "modifiedAt": "2026-11-28T09:12:00Z"},
+    "identity": {
+      "inode": 9021,
+      "modifiedAt": "2026-12-01T08:40:00Z"
+    },
+    "previousIdentity": {
+      "inode": 771,
+      "modifiedAt": "2026-11-28T09:12:00Z"
+    },
     "changed": true
+  },
+  "availability": {
+    "afterEvent": 1
   }
 }

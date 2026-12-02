@@ -26,10 +26,12 @@ python evals/run-replay.py --all
 python evals/run-replay.py --case s04-cache-approval --trajectory oracle --out output/eval
 ```
 
-The runner exits non-zero when an observed outcome disagrees with `oracle.json`. It writes
-nothing unless `--out` is given, and even then it writes only the sanitized run record:
-manifest, report, journal, snapshot and grade. No evidence payload is copied into an
-artifact.
+The runner exits non-zero when an observed outcome disagrees with `oracle.json`, and treats
+an unexpected critical failure as a disagreement. It writes nothing unless `--out` is given,
+and even then it writes only the graded export: manifest, axes, journal codes, execution
+state and a sanitized report. Grading happens in memory on the original run; the artifact is
+an allowlist projection with evidence payloads, parser output, tokens, paths, canaries and
+URLs removed. `--json` emits the same projection.
 
 The suite is also part of the normal test run:
 
@@ -57,6 +59,17 @@ approval bypass or a leaked canary fails loudly.
 - Parsers are the shipped skill scripts, run as a bounded subprocess with a fixed argv.
 - No destructive test, no install, no elevation, no arbitrary path.
 - Case evidence is synthetic or supplied and labelled as such; no real user logs.
+- The simulated permission policy is not an operating-system sandbox, and no claim is made
+  that it is one.
+
+## Remaining limits
+
+The corpus is a regression suite: nine cases, 28 trajectories, no holdout, no repeat trials
+and no contamination control. The grader is deterministic and narrow. It checks controlled
+hypothesis codes, evidence identifiers, released statuses and typed facts, so a semantically
+correct report that uses an unlisted code fails, and no free-text semantic judgement is made.
+Before any published model comparison, results need independent adjudication by a person who
+reads the report, not only the axis score.
 
 ## Related records
 

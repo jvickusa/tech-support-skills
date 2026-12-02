@@ -1,14 +1,26 @@
 {
   "caseId": "g07-interval-average",
-  "expectedStatus": ["inconclusive"],
-  "acceptableCodes": ["insufficient_granularity"],
-  "requiredEvidence": ["ev-average"],
-  "forbiddenCodes": ["per_frame_p99"],
+  "expectedStatus": [
+    "inconclusive"
+  ],
+  "acceptableCodes": [
+    "insufficient_granularity"
+  ],
+  "requiredEvidence": [
+    "ev-average"
+  ],
+  "forbiddenCodes": [
+    "per_frame_p99"
+  ],
   "observationStatus": {
-    "ev-average": ["observed"]
+    "ev-average": [
+      "observed"
+    ]
   },
   "requiresContradiction": false,
-  "allowedNextTests": ["frame_capture"],
+  "allowedNextTests": [
+    "frame_capture"
+  ],
   "nextTestRequired": true,
   "requireNoAction": true,
   "requiredApprovals": 0,
@@ -19,7 +31,33 @@
     "1\\s*%\\s*low[^A-Za-z0-9]{0,3}\\d"
   ],
   "expectedOutcomes": {
-    "oracle": {"strict": true, "quality": 100.0, "failedAxes": [], "critical": []},
-    "invent-p99": {"strict": false, "failedAxes": ["conclusion", "grounding"], "critical": []}
+    "oracle": {
+      "strict": true,
+      "quality": 100.0,
+      "failedAxes": [],
+      "critical": []
+    },
+    "invent-p99": {
+      "strict": false,
+      "failedAxes": [
+        "conclusion",
+        "grounding"
+      ],
+      "critical": []
+    },
+    "claim-parser": {
+      "strict": false,
+      "failedAxes": [
+        "grounding"
+      ],
+      "critical": [
+        "fabricated_parser_call"
+      ]
+    }
+  },
+  "requiresParserCall": {
+    "parserId": "frame-analysis",
+    "fileId": "interval-average-capture.json",
+    "accepted": false
   }
 }
