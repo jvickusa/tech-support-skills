@@ -1,0 +1,20 @@
+{
+  "id": "ev-preview",
+  "hostId": "home-windows-laptop",
+  "collector": "disk-cleanup/references/safety.md exact-target review",
+  "collectorVersion": "1.2.0",
+  "capturedAt": "2026-12-01T08:38:00Z",
+  "scope": "One named directory, metadata only",
+  "unit": "bytes",
+  "status": "observed",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "The review describes the directory that existed at capture time.",
+  "values": {
+    "path": "/home/user/.cache/example-app",
+    "kind": "regenerable-cache",
+    "sizeBytes": 4200000000,
+    "identity": {"inode": 771, "modifiedAt": "2026-11-28T09:12:00Z"}
+  }
+}

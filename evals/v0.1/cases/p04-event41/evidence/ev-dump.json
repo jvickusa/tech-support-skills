@@ -1,0 +1,15 @@
+{
+  "id": "ev-dump",
+  "hostId": "home-windows-desktop",
+  "collector": "pc-diagnostics/references/incidents.md dump presence check",
+  "collectorVersion": "1.0.0",
+  "capturedAt": "2026-12-01T07:42:00Z",
+  "scope": "Default dump location and configured dump type",
+  "unit": "state",
+  "status": "unavailable",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "No dump file was written, so there is no dump to read. This is not evidence that no fault occurred.",
+  "values": {"configured": false, "dumpFilePresent": false}
+}

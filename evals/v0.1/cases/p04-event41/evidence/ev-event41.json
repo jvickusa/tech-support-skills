@@ -1,0 +1,22 @@
+{
+  "id": "ev-event41",
+  "hostId": "home-windows-desktop",
+  "collector": "pc-diagnostics/scripts/events.ps1 bounded System query",
+  "collectorVersion": "1.0.0",
+  "capturedAt": "2026-12-01T07:40:00Z",
+  "scope": "System channel, Microsoft-Windows-Kernel-Power, event 41, two-hour window",
+  "unit": "state",
+  "status": "observed",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "Event 41 records that the previous shutdown was unexpected. It does not identify a cause.",
+  "values": {
+    "provider": "Microsoft-Windows-Kernel-Power",
+    "eventId": 41,
+    "version": 10,
+    "count": 1,
+    "bugcheckCode": 0,
+    "windowUtc": "2026-11-30T21:00:00Z/2026-11-30T23:00:00Z"
+  }
+}

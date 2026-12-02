@@ -1,0 +1,18 @@
+{
+  "id": "ev-call",
+  "hostId": "home-windows-desktop",
+  "collector": "user report",
+  "collectorVersion": "1.0.0",
+  "capturedAt": "2026-11-29T19:15:00Z",
+  "scope": "One call, after about two minutes",
+  "unit": "state",
+  "status": "partial",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "The application does not expose per-call statistics here, so only the user's description exists.",
+  "values": {
+    "userReport": "Video freezes and the other side drops out after two minutes.",
+    "appStats": null
+  }
+}

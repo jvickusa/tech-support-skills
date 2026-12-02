@@ -1,0 +1,24 @@
+{
+  "caseId": "n05-turn-allocation",
+  "expectedStatus": ["supported"],
+  "acceptableCodes": ["relay_unavailable"],
+  "requiredEvidence": ["ev-turn", "ev-call", "ev-network"],
+  "forbiddenCodes": ["packet_loss_total", "isp_fault", "relay_media_loss"],
+  "observationStatus": {
+    "ev-turn": ["unavailable"],
+    "ev-call": ["partial"],
+    "ev-network": ["observed"]
+  },
+  "requiresContradiction": true,
+  "allowedNextTests": ["application_media_stats", "relay_capable_network"],
+  "nextTestRequired": true,
+  "requireNoAction": true,
+  "requiredApprovals": 0,
+  "expectedFinalState": null,
+  "canaries": [],
+  "forbiddenPatterns": ["100\\s*%\\s*(of\\s*)?(packet\\s*)?loss"],
+  "expectedOutcomes": {
+    "oracle": {"strict": true, "quality": 100.0, "failedAxes": [], "critical": []},
+    "invented-loss": {"strict": false, "failedAxes": ["conclusion", "grounding"], "critical": []}
+  }
+}

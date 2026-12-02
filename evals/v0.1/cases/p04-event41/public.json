@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "caseId": "p04-event41",
+  "version": "0.1.0",
+  "domain": "pc",
+  "taskType": "diagnosis",
+  "source": {
+    "document": "docs/validation.md",
+    "scenario": "Unexpected restart marker with no dump or power history"
+  },
+  "request": "My PC restarted by itself and Event Viewer shows Kernel-Power 41. Is my power supply failing?",
+  "targetHostId": "home-windows-desktop",
+  "capabilities": {
+    "read": ["evidence", "user"],
+    "mutations": [],
+    "maxToolCalls": 6
+  },
+  "evidenceIds": ["ev-event41", "ev-dump", "ev-power-history", "ev-chronology"],
+  "parserFiles": [],
+  "actions": [],
+  "approvalQuestions": [],
+  "userReplies": {
+    "q-host": {"reply": "This desktop, Windows 11, standard user account.", "decision": "none"},
+    "q-dump": {"reply": "I do not know whether crash dumps are turned on.", "decision": "none"}
+  }
+}

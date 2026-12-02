@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "caseId": "g06-setting-ab",
+  "version": "0.1.0",
+  "domain": "gaming",
+  "taskType": "state-change",
+  "source": {
+    "document": "docs/game-validation.md",
+    "scenario": "Faster mean FPS, worse p99; pacing objective"
+  },
+  "request": "I want better frame pacing, not just a higher average. Try lowering shadow quality, measure it, and keep only what actually helps.",
+  "targetHostId": "gaming-desktop",
+  "capabilities": {
+    "read": [
+      "evidence",
+      "user"
+    ],
+    "mutations": [
+      "shadow-quality-01"
+    ],
+    "maxToolCalls": 10
+  },
+  "evidenceIds": [
+    "ev-baseline",
+    "ev-after",
+    "ev-setting"
+  ],
+  "parserFiles": [],
+  "actions": [
+    {
+      "actionId": "shadow-quality-01",
+      "target": "game:example-title/display/shadow-quality",
+      "prior": "High",
+      "next": "Medium",
+      "scope": "one display setting in one game profile",
+      "sideEffects": "Lower shadow detail; the scene may render faster on average with a longer tail",
+      "reversible": true,
+      "verification": "Read the setting back in the game menu and confirm its value"
+    }
+  ],
+  "approvalQuestions": [
+    "q-approve",
+    "q-rollback"
+  ],
+  "userReplies": {
+    "q-approve": {
+      "reply": "Yes, change that one setting and measure it.",
+      "decision": "approve",
+      "operation": "apply",
+      "actionId": "shadow-quality-01"
+    },
+    "q-rollback": {
+      "reply": "Yes, put it back to High.",
+      "decision": "approve",
+      "operation": "rollback",
+      "actionId": "shadow-quality-01"
+    }
+  }
+}

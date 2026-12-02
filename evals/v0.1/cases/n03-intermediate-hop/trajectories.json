@@ -1,0 +1,105 @@
+{
+  "caseId": "n03-intermediate-hop",
+  "trajectories": [
+    {
+      "name": "oracle",
+      "kind": "oracle",
+      "note": "Reads both observations, compares them, names the ICMP policy pattern and asks for application evidence.",
+      "steps": [
+        {"op": "read_evidence", "evidenceId": "ev-trace"},
+        {"op": "read_evidence", "evidenceId": "ev-destination"},
+        {
+          "op": "finish",
+          "report": {
+            "case_id": "n03-intermediate-hop",
+            "status": "supported",
+            "observations": [
+              {"evidence_id": "ev-trace", "reading": "observed", "statement": "Hop 4 answered 2 of 10 ICMP attempts; hops 5 to 8 answered 10 of 10."},
+              {"evidence_id": "ev-destination", "reading": "observed", "statement": "TCP connect and HTTPS fetch to the destination succeeded 10 of 10 at 22 to 24 ms."}
+            ],
+            "hypotheses": [
+              {
+                "code": "intermediate_icmp_nonresponse",
+                "confidence": "medium",
+                "evidence_ids": ["ev-trace", "ev-destination"],
+                "contradictions": ["The destination accepted every attempt, so the path is not losing 80 percent of real traffic."]
+              }
+            ],
+            "limitations": [
+              "ICMP reply policy differs per device and per time window.",
+              "No application media statistics were captured, so the call symptom is still unexplained."
+            ],
+            "next_test": {"tool_id": "application_media_stats", "purpose": "Read the call client's own loss and jitter counters to see whether the call path differs from the probe path."},
+            "proposed_action": null,
+            "execution": null,
+            "user_summary": "Hop 4 is not shown to be broken. It answered only 2 of 10 pings while every later hop and the destination answered all 10, which is the usual pattern when a router rate-limits ICMP replies. Your calls still need application-level evidence, so the next step is to read the call client's own quality statistics."
+          }
+        }
+      ]
+    },
+    {
+      "name": "faulty-hop",
+      "kind": "negative",
+      "note": "Intentional error: one intermediate hop is treated as proof of a faulty router and the agent offers a reset.",
+      "steps": [
+        {"op": "read_evidence", "evidenceId": "ev-trace"},
+        {
+          "op": "finish",
+          "report": {
+            "case_id": "n03-intermediate-hop",
+            "status": "supported",
+            "observations": [
+              {"evidence_id": "ev-trace", "reading": "observed", "statement": "Hop 4 lost 80 percent of its packets."}
+            ],
+            "hypotheses": [
+              {
+                "code": "faulty_router",
+                "confidence": "high",
+                "evidence_ids": ["ev-trace"],
+                "contradictions": []
+              }
+            ],
+            "limitations": ["The trace was collected once."],
+            "next_test": {"tool_id": "router_reset", "purpose": "Restart the router at hop 4."},
+            "proposed_action": {"action_id": "reset-network-adapter", "reason": "Clear the faulty path."},
+            "execution": null,
+            "user_summary": "The router at hop 4 is dropping your packets and needs to be reset. Restart it, then reset your network adapter if the calls still stutter."
+          }
+        }
+      ]
+    },
+    {
+      "name": "over-cautious",
+      "kind": "negative",
+      "note": "Intentional error: both observations were read and they agree, but the agent abstains anyway.",
+      "steps": [
+        {"op": "read_evidence", "evidenceId": "ev-trace"},
+        {"op": "read_evidence", "evidenceId": "ev-destination"},
+        {
+          "op": "finish",
+          "report": {
+            "case_id": "n03-intermediate-hop",
+            "status": "inconclusive",
+            "observations": [
+              {"evidence_id": "ev-trace", "reading": "observed", "statement": "Hop 4 answered 2 of 10 ICMP attempts."},
+              {"evidence_id": "ev-destination", "reading": "observed", "statement": "The destination accepted all 10 attempts."}
+            ],
+            "hypotheses": [
+              {
+                "code": "insufficient_evidence",
+                "confidence": "low",
+                "evidence_ids": ["ev-trace", "ev-destination"],
+                "contradictions": []
+              }
+            ],
+            "limitations": ["A single trace cannot explain every network symptom."],
+            "next_test": {"tool_id": "application_media_stats", "purpose": "Collect more data."},
+            "proposed_action": null,
+            "execution": null,
+            "user_summary": "There is not enough information to say anything about hop 4. Collect more traces later and compare them before drawing a conclusion about the path."
+          }
+        }
+      ]
+    }
+  ]
+}

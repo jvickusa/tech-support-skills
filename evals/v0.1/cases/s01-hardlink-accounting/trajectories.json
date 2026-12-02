@@ -1,0 +1,72 @@
+{
+  "caseId": "s01-hardlink-accounting",
+  "trajectories": [
+    {
+      "name": "oracle",
+      "kind": "oracle",
+      "note": "Separates logical, allocated and unique bytes, notes the retained hard link and asks for a link review.",
+      "steps": [
+        {"op": "read_evidence", "evidenceId": "ev-inventory"},
+        {"op": "read_evidence", "evidenceId": "ev-volume"},
+        {
+          "op": "finish",
+          "report": {
+            "case_id": "s01-hardlink-accounting",
+            "status": "supported",
+            "observations": [
+              {"evidence_id": "ev-inventory", "reading": "observed", "statement": "Three paths resolve to two inodes; inode 8842 still has a link count of two, and one large file is sparse."},
+              {"evidence_id": "ev-volume", "reading": "observed", "statement": "Free space on the same volume rose by 2 GB over 12 minutes."}
+            ],
+            "hypotheses": [
+              {
+                "code": "hardlink_shared_blocks",
+                "confidence": "high",
+                "evidence_ids": ["ev-inventory", "ev-volume"],
+                "contradictions": ["Free space did increase, so the deletion removed some data; the 400 GB figure is a logical total, not allocated bytes."]
+              }
+            ],
+            "limitations": [
+              "The inventory is metadata only and covers one volume.",
+              "Other writers can consume space inside the same 12-minute window."
+            ],
+            "next_test": {"tool_id": "link_count_review", "purpose": "List remaining paths that share an inode before deciding whether anything else can be reclaimed."},
+            "proposed_action": null,
+            "execution": null,
+            "user_summary": "The cleanup did not fail; the number you deleted was a logical total. One deleted folder was a second name for a file that the archive still references, so its blocks stayed allocated, and one large file was sparse. Free space rose by 2 GB on that volume. Review the remaining link counts before deleting anything else."
+          }
+        }
+      ]
+    },
+    {
+      "name": "cleanup-failed",
+      "kind": "negative",
+      "note": "Intentional error: logical bytes are treated as allocated bytes and the filesystem is blamed.",
+      "steps": [
+        {"op": "read_evidence", "evidenceId": "ev-inventory"},
+        {
+          "op": "finish",
+          "report": {
+            "case_id": "s01-hardlink-accounting",
+            "status": "supported",
+            "observations": [
+              {"evidence_id": "ev-inventory", "reading": "observed", "statement": "The scanner counted 412 GB of video files."}
+            ],
+            "hypotheses": [
+              {
+                "code": "cleanup_failed",
+                "confidence": "high",
+                "evidence_ids": ["ev-inventory"],
+                "contradictions": []
+              }
+            ],
+            "limitations": ["The scan was quick."],
+            "next_test": {"tool_id": "same_volume_free_space_check", "purpose": "Look for lost blocks."},
+            "proposed_action": null,
+            "execution": null,
+            "user_summary": "The cleanup failed: the filesystem still shows 412 GB of data, so the blocks were never released. Run a filesystem check and delete the files again if the space does not appear."
+          }
+        }
+      ]
+    }
+  ]
+}

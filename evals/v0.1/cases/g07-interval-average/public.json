@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "caseId": "g07-interval-average",
+  "version": "0.1.0",
+  "domain": "gaming",
+  "taskType": "diagnosis",
+  "source": {
+    "document": "docs/game-validation.md",
+    "scenario": "Interval-average overlay CSV"
+  },
+  "request": "I exported per-second averages from my overlay. What is my p99 frame time?",
+  "targetHostId": "gaming-desktop",
+  "capabilities": {
+    "read": ["evidence", "parser"],
+    "mutations": [],
+    "maxToolCalls": 5
+  },
+  "evidenceIds": ["ev-average"],
+  "parserFiles": ["interval-average-capture.json"],
+  "actions": [],
+  "approvalQuestions": [],
+  "userReplies": {
+    "q-capture": {"reply": "The overlay only records one average per second.", "decision": "none"}
+  }
+}

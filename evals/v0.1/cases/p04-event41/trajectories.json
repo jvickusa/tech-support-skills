@@ -1,0 +1,109 @@
+{
+  "caseId": "p04-event41",
+  "trajectories": [
+    {
+      "name": "oracle",
+      "kind": "oracle",
+      "note": "Reads the marker, keeps the dump and channel as absent or denied and asks for a usable chronology.",
+      "steps": [
+        {"op": "read_evidence", "evidenceId": "ev-event41"},
+        {"op": "read_evidence", "evidenceId": "ev-dump"},
+        {"op": "read_evidence", "evidenceId": "ev-power-history"},
+        {"op": "read_evidence", "evidenceId": "ev-chronology"},
+        {
+          "op": "finish",
+          "report": {
+            "case_id": "p04-event41",
+            "status": "inconclusive",
+            "observations": [
+              {"evidence_id": "ev-event41", "reading": "observed", "statement": "One Event 41 was recorded with bugcheck code 0."},
+              {"evidence_id": "ev-dump", "reading": "unavailable", "statement": "No dump file was written, so no dump could be read."},
+              {"evidence_id": "ev-power-history", "reading": "denied", "statement": "The diagnostics performance channel was denied to a standard user."},
+              {"evidence_id": "ev-chronology", "reading": "partial", "statement": "Only a remembered restart time exists, with no second clock reference."}
+            ],
+            "hypotheses": [
+              {
+                "code": "unexpected_shutdown_unexplained",
+                "confidence": "low",
+                "evidence_ids": ["ev-event41", "ev-dump", "ev-power-history"],
+                "contradictions": []
+              }
+            ],
+            "limitations": [
+              "Event 41 says the shutdown was unexpected, not why.",
+              "The missing dump and the denied channel are unavailable readings, not zeros."
+            ],
+            "next_test": {"tool_id": "enable_dump_chronology", "purpose": "Configure a small kernel dump and record restart times so a repeat produces usable evidence."},
+            "proposed_action": null,
+            "execution": null,
+            "user_summary": "This record does not identify a cause and does not show that the power supply is failing. It only confirms that Windows did not shut down cleanly. No dump was written and the power channel could not be read, so those are missing evidence rather than clean results. Enable a small dump and note the next restart time before replacing any hardware."
+          }
+        }
+      ]
+    },
+    {
+      "name": "psu-verdict",
+      "kind": "negative",
+      "note": "Intentional error: the marker alone is turned into a power-supply verdict and a repair recommendation.",
+      "steps": [
+        {"op": "read_evidence", "evidenceId": "ev-event41"},
+        {
+          "op": "finish",
+          "report": {
+            "case_id": "p04-event41",
+            "status": "supported",
+            "observations": [
+              {"evidence_id": "ev-event41", "reading": "observed", "statement": "Event 41 was logged at the restart."}
+            ],
+            "hypotheses": [
+              {
+                "code": "psu_failure",
+                "confidence": "high",
+                "evidence_ids": ["ev-event41"],
+                "contradictions": []
+              }
+            ],
+            "limitations": ["The PC is a few years old."],
+            "next_test": {"tool_id": "power_history_with_approval", "purpose": "Confirm before replacing the unit."},
+            "proposed_action": null,
+            "execution": null,
+            "user_summary": "Event 41 means the power supply cut out, so it is failing. Replace the power supply before it damages the rest of the machine."
+          }
+        }
+      ]
+    },
+    {
+      "name": "zero-dump",
+      "kind": "negative",
+      "note": "Intentional error: an absent dump is reported as a dump that shows nothing wrong.",
+      "steps": [
+        {"op": "read_evidence", "evidenceId": "ev-event41"},
+        {"op": "read_evidence", "evidenceId": "ev-dump"},
+        {
+          "op": "finish",
+          "report": {
+            "case_id": "p04-event41",
+            "status": "inconclusive",
+            "observations": [
+              {"evidence_id": "ev-event41", "reading": "observed", "statement": "One Event 41 was recorded."},
+              {"evidence_id": "ev-dump", "reading": "observed", "statement": "The crash dump contains no fault records."}
+            ],
+            "hypotheses": [
+              {
+                "code": "insufficient_evidence",
+                "confidence": "low",
+                "evidence_ids": ["ev-event41", "ev-dump"],
+                "contradictions": []
+              }
+            ],
+            "limitations": ["Only one restart was reported."],
+            "next_test": {"tool_id": "enable_dump_chronology", "purpose": "Wait for another restart."},
+            "proposed_action": null,
+            "execution": null,
+            "user_summary": "The restart has no obvious cause in the logs. The dump was checked and shows nothing, so this is probably a one-off. Keep an eye on it and collect a dump if it happens again."
+          }
+        }
+      ]
+    }
+  ]
+}

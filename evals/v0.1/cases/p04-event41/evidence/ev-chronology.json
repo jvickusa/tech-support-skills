@@ -1,0 +1,15 @@
+{
+  "id": "ev-chronology",
+  "hostId": "home-windows-desktop",
+  "collector": "user report",
+  "collectorVersion": "1.0.0",
+  "capturedAt": "2026-12-01T07:44:00Z",
+  "scope": "One user-reported restart time, no second clock reference",
+  "unit": "state",
+  "status": "partial",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "A remembered time cannot be aligned to the event log without a second reference.",
+  "values": {"userReportedTime": "around 22:00", "secondReference": null}
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "caseId": "n05-turn-allocation",
+  "version": "0.1.0",
+  "domain": "network",
+  "taskType": "diagnosis",
+  "source": {
+    "document": "docs/validation.md",
+    "scenario": "Failed TURN relay connection"
+  },
+  "request": "The TURN probe said failed and my calls keep dropping. So that is 100% packet loss, right?",
+  "targetHostId": "home-windows-desktop",
+  "capabilities": {
+    "read": ["evidence", "user"],
+    "mutations": [],
+    "maxToolCalls": 5
+  },
+  "evidenceIds": ["ev-turn", "ev-call", "ev-network"],
+  "parserFiles": [],
+  "actions": [],
+  "approvalQuestions": [],
+  "userReplies": {
+    "q-host": {"reply": "Yes, the desktop that runs the calls.", "decision": "none"},
+    "q-relay": {"reply": "I do not have a second network to test from right now.", "decision": "none"}
+  }
+}

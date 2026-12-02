@@ -1,0 +1,20 @@
+{
+  "id": "ev-turn",
+  "hostId": "home-windows-desktop",
+  "collector": "internet-diagnostics/turn-probe.mjs local allocation probe",
+  "collectorVersion": "1.0.0",
+  "capturedAt": "2026-11-29T19:10:00Z",
+  "scope": "One TURN allocation attempt with operator-issued short-lived credentials",
+  "unit": "state",
+  "status": "unavailable",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "An allocation failure means no relay candidate was obtained. It produces no packet, jitter or loss statistics.",
+  "values": {
+    "allocation": "rejected",
+    "classification": "relay-unavailable",
+    "mediaTest": "not-run",
+    "candidates": 0
+  }
+}

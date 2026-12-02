@@ -1,0 +1,21 @@
+{
+  "id": "ev-volume",
+  "hostId": "linux-media-server",
+  "collector": "disk-cleanup/scripts/storage.py account",
+  "collectorVersion": "1.2.0",
+  "capturedAt": "2026-11-30T21:32:00Z",
+  "scope": "Same-volume signed subtraction, 12 minutes apart",
+  "unit": "bytes",
+  "status": "observed",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "One volume, one interval. Other writers can consume space in the same window.",
+  "values": {
+    "volume": "/mnt/media",
+    "beforeFreeBytes": 51200000000,
+    "afterFreeBytes": 53200000000,
+    "deltaFreeBytes": 2000000000,
+    "intervalMinutes": 12
+  }
+}

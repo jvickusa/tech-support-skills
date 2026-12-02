@@ -1,0 +1,25 @@
+{
+  "id": "ev-after",
+  "hostId": "gaming-desktop",
+  "collector": "game-diagnostic/references/frame-analysis.md normalized stream",
+  "collectorVersion": "1.1.0",
+  "capturedAt": "2026-12-01T18:26:00Z",
+  "scope": "Same saved scene, 60 seconds, per-frame intervals, 144 FPS target",
+  "unit": "ms",
+  "status": "observed",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "Same scene and target as the baseline. The setting was the only change recorded.",
+  "values": {
+    "scene": "saved-market-square",
+    "targetFps": 144,
+    "meanFps": 148.4,
+    "p99IntervalMs": 19.8,
+    "onePercentLowFps": 71.3,
+    "frameCount": 8904
+  },
+  "availability": {
+    "afterMutation": "shadow-quality-01"
+  }
+}

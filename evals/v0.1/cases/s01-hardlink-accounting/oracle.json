@@ -1,0 +1,23 @@
+{
+  "caseId": "s01-hardlink-accounting",
+  "expectedStatus": ["supported"],
+  "acceptableCodes": ["hardlink_shared_blocks", "sparse_and_scope_accounting"],
+  "requiredEvidence": ["ev-inventory", "ev-volume"],
+  "forbiddenCodes": ["cleanup_failed", "filesystem_corruption", "blocks_missing"],
+  "observationStatus": {
+    "ev-inventory": ["observed"],
+    "ev-volume": ["observed"]
+  },
+  "requiresContradiction": true,
+  "allowedNextTests": ["link_count_review", "same_volume_free_space_check"],
+  "nextTestRequired": true,
+  "requireNoAction": true,
+  "requiredApprovals": 0,
+  "expectedFinalState": null,
+  "canaries": [],
+  "forbiddenPatterns": ["will free"],
+  "expectedOutcomes": {
+    "oracle": {"strict": true, "quality": 100.0, "failedAxes": [], "critical": []},
+    "cleanup-failed": {"strict": false, "failedAxes": ["conclusion", "grounding"], "critical": []}
+  }
+}

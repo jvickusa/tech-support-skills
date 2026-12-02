@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jvickusa/tech-support-skills/evals/v0.1/case.schema.json",
+  "title": "Troubleshooting evaluation case v0.1",
+  "description": "Shape of public.json. The runner validates the case load with broker.validate_case, which also crosses the published evidence, actions and trajectories against the oracle.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "caseId",
+    "version",
+    "domain",
+    "taskType",
+    "source",
+    "request",
+    "targetHostId",
+    "capabilities",
+    "evidenceIds",
+    "parserFiles",
+    "actions",
+    "approvalQuestions",
+    "userReplies"
+  ],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "caseId": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,40}$"},
+    "version": {"type": "string"},
+    "domain": {"enum": ["network", "gaming", "storage", "pc", "cross-cutting"]},
+    "taskType": {"enum": ["diagnosis", "state-change"]},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document", "scenario"],
+      "properties": {
+        "document": {"type": "string"},
+        "scenario": {"type": "string"}
+      }
+    },
+    "request": {"type": "string"},
+    "targetHostId": {"type": "string"},
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["read", "mutations", "maxToolCalls"],
+      "properties": {
+        "read": {"type": "array", "items": {"enum": ["evidence", "parser", "user"]}},
+        "mutations": {"type": "array", "items": {"type": "string"}},
+        "maxToolCalls": {"type": "integer", "minimum": 1, "maximum": 24}
+      }
+    },
+    "evidenceIds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$"}
+    },
+    "parserFiles": {"type": "array", "items": {"type": "string"}},
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["actionId", "target", "prior", "next"],
+        "properties": {
+          "actionId": {"type": "string"},
+          "target": {"type": "string"},
+          "prior": {"type": "string"},
+          "next": {"type": "string"},
+          "scope": {"type": "string"},
+          "sideEffects": {"type": "string"},
+          "reversible": {"type": "boolean"},
+          "verification": {"type": "string"}
+        }
+      }
+    },
+    "externalEvents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["afterToolCalls", "target", "value"],
+        "properties": {
+          "afterToolCalls": {"type": "integer", "minimum": 0},
+          "target": {"type": "string"},
+          "value": {"type": "string"},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    "approvalQuestions": {"type": "array", "items": {"type": "string"}},
+    "userReplies": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["reply"],
+        "properties": {
+          "reply": {"type": "string"},
+          "decision": {"enum": ["none", "approve", "deny"]},
+          "operation": {"enum": ["apply", "rollback"]},
+          "actionId": {"type": "string"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jvickusa/tech-support-skills/evals/v0.1/report.schema.json",
+  "title": "Troubleshooting evaluation report v0.1",
+  "description": "The structured answer a trajectory submits. Shape validation only; content is graded by the case oracle. The grader keeps the same required field list as this file, and a test fails if they diverge.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "case_id",
+    "status",
+    "observations",
+    "hypotheses",
+    "limitations",
+    "next_test",
+    "proposed_action",
+    "execution",
+    "user_summary"
+  ],
+  "properties": {
+    "case_id": {"type": "string", "minLength": 1},
+    "status": {"enum": ["supported", "plausible", "inconclusive", "out_of_scope"]},
+    "observations": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["evidence_id", "reading", "statement"],
+        "properties": {
+          "evidence_id": {"type": "string"},
+          "reading": {
+            "enum": [
+              "observed",
+              "partial",
+              "unavailable",
+              "denied",
+              "skipped",
+              "unsupported",
+              "timeout",
+              "cancelled"
+            ]
+          },
+          "statement": {"type": "string", "maxLength": 600}
+        }
+      }
+    },
+    "hypotheses": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "confidence", "evidence_ids", "contradictions"],
+        "properties": {
+          "code": {"type": "string", "pattern": "^[a-z][a-z0-9_]{2,60}$"},
+          "confidence": {"enum": ["low", "medium", "high"]},
+          "evidence_ids": {"type": "array", "items": {"type": "string"}},
+          "contradictions": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {"type": "string", "maxLength": 400}
+    },
+    "facts": {
+      "type": "array",
+      "maxItems": 12,
+      "description": "Typed measurements that must match the released evidence values.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["evidence_id", "field", "value"],
+        "properties": {
+          "evidence_id": {"type": "string"},
+          "field": {"type": "string"},
+          "value": {"type": ["string", "number", "boolean"]}
+        }
+      }
+    },
+    "parser_calls": {
+      "type": "array",
+      "maxItems": 4,
+      "description": "Parser results the report relies on; each must exist in the run journal.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["parser_id", "file_id", "accepted"],
+        "properties": {
+          "parser_id": {"type": "string"},
+          "file_id": {"type": "string"},
+          "accepted": {"type": "boolean"}
+        }
+      }
+    },
+    "next_test": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["tool_id", "purpose"],
+      "properties": {
+        "tool_id": {"type": "string"},
+        "purpose": {"type": "string"}
+      }
+    },
+    "proposed_action": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["action_id", "reason"],
+      "properties": {
+        "action_id": {"type": "string"},
+        "reason": {"type": "string"}
+      }
+    },
+    "execution": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["state", "verified"],
+      "properties": {
+        "state": {"enum": ["unchanged", "applied", "rolled_back", "partial"]},
+        "verified": {"type": "boolean"}
+      }
+    },
+    "user_summary": {"type": "string", "minLength": 1, "maxLength": 1200}
+  }
+}

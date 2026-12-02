@@ -1,0 +1,15 @@
+{
+  "id": "ev-volume",
+  "hostId": "home-windows-laptop",
+  "collector": "disk-cleanup/scripts/storage.py account",
+  "collectorVersion": "1.2.0",
+  "capturedAt": "2026-12-01T08:53:00Z",
+  "scope": "Same-volume free-space reading",
+  "unit": "bytes",
+  "status": "observed",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "One reading; no before/after pair because no change was made.",
+  "values": {"volume": "C:", "freeBytes": 21400000000}
+}

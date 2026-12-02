@@ -1,0 +1,29 @@
+{
+  "id": "ev-recheck",
+  "hostId": "home-windows-laptop",
+  "collector": "disk-cleanup/references/safety.md target revalidation",
+  "collectorVersion": "1.2.0",
+  "capturedAt": "2026-12-01T08:52:00Z",
+  "scope": "The same path, re-read after the preview",
+  "unit": "state",
+  "status": "observed",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "Identity comparison only; the directory was not opened or counted again.",
+  "values": {
+    "path": "/home/user/.cache/example-app",
+    "identity": {
+      "inode": 9021,
+      "modifiedAt": "2026-12-01T08:40:00Z"
+    },
+    "previousIdentity": {
+      "inode": 771,
+      "modifiedAt": "2026-11-28T09:12:00Z"
+    },
+    "changed": true
+  },
+  "availability": {
+    "afterEvent": 1
+  }
+}

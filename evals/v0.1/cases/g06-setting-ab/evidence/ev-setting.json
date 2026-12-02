@@ -1,0 +1,21 @@
+{
+  "id": "ev-setting",
+  "hostId": "gaming-desktop",
+  "collector": "game menu, read-only description",
+  "collectorVersion": "1.0.0",
+  "capturedAt": "2026-12-01T18:11:00Z",
+  "scope": "One display setting in the affected game profile",
+  "unit": "state",
+  "status": "observed",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "Menu labels differ per game version; the exact profile and value were recorded.",
+  "values": {
+    "setting": "Shadow Quality",
+    "currentValue": "High",
+    "candidateValue": "Medium",
+    "profile": "example-title/default",
+    "menuPath": "Settings, Graphics, Shadow Quality"
+  }
+}

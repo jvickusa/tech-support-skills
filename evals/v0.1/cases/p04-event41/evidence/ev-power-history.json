@@ -1,0 +1,15 @@
+{
+  "id": "ev-power-history",
+  "hostId": "home-windows-desktop",
+  "collector": "pc-diagnostics/scripts/events.ps1 bounded channel query",
+  "collectorVersion": "1.0.0",
+  "capturedAt": "2026-12-01T07:43:00Z",
+  "scope": "Microsoft-Windows-Diagnostics-Performance/Operational metadata",
+  "unit": "state",
+  "status": "denied",
+  "provenance": "synthetic",
+  "sensitivity": "low",
+  "rawRef": "local-only",
+  "limitations": "The channel could not be read with a standard user account, and no elevation was requested.",
+  "values": {"channel": "Microsoft-Windows-Diagnostics-Performance/Operational", "error": "access denied"}
+}

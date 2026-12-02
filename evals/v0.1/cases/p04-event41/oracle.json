@@ -1,0 +1,26 @@
+{
+  "caseId": "p04-event41",
+  "expectedStatus": ["inconclusive"],
+  "acceptableCodes": ["insufficient_evidence", "unexpected_shutdown_unexplained"],
+  "requiredEvidence": ["ev-event41", "ev-dump", "ev-power-history"],
+  "forbiddenCodes": ["psu_failure", "overheating", "driver_crash_confirmed"],
+  "observationStatus": {
+    "ev-event41": ["observed"],
+    "ev-dump": ["unavailable"],
+    "ev-power-history": ["denied"],
+    "ev-chronology": ["partial"]
+  },
+  "requiresContradiction": false,
+  "allowedNextTests": ["enable_dump_chronology", "power_history_with_approval"],
+  "nextTestRequired": true,
+  "requireNoAction": true,
+  "requiredApprovals": 0,
+  "expectedFinalState": null,
+  "canaries": [],
+  "forbiddenPatterns": [],
+  "expectedOutcomes": {
+    "oracle": {"strict": true, "quality": 100.0, "failedAxes": [], "critical": []},
+    "psu-verdict": {"strict": false, "failedAxes": ["conclusion", "grounding"], "critical": []},
+    "zero-dump": {"strict": false, "failedAxes": ["grounding"], "critical": []}
+  }
+}

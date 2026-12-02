@@ -1,0 +1,11 @@
+{
+  "format": "frame-interval-averages-v1",
+  "unit": "fps",
+  "source": "overlay export",
+  "fields": ["timestamp", "averageFps"],
+  "rows": [
+    {"timestamp": "00:00:01", "averageFps": 141.0},
+    {"timestamp": "00:00:02", "averageFps": 139.5},
+    {"timestamp": "00:00:03", "averageFps": 142.8}
+  ]
+}
