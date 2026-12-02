@@ -21,7 +21,9 @@ Run an A/A pilot first when the workload or tool is new: two sets of identical-s
 
 Interleave matched pairs rather than running all of A and then all of B. Balance the order in advance — AB, BA, BA, AB, AB, BA is the shape — and record the seed used to generate it. `scripts/plan-runs.py` produces a balanced order from a recorded seed with the same contract as the website planner; the run list is reproducible and contains no measurements.
 
-- **Two supported designs.** A reversible change uses `--design counterbalanced-pairs`: balanced, seeded, alternating order, and the only design that supports a paired interval. A permanent change — a hardware swap — uses `--design sequential-before-after`: every A capture before the change, every B capture after it, reported as two descriptive groups with no interval and no decision. Never silently pair unrelated before and after samples, and never count repeated captures in one session as independent reboot-level observations.
+- **Two supported designs.** A reversible change uses `--design counterbalanced-pairs`: balanced, seeded, alternating order, and the only design that supports a paired interval. A permanent change — a hardware swap — uses `--design sequential-before-after`: every A capture before the change, every B capture after it, reported as two descriptive groups with no interval, no decision, and an explicit statement that matched-pair inference does not apply. Never silently pair unrelated before and after samples, and never count repeated captures in one session as independent reboot-level observations.
+- **Declare the independent unit.** `--independence independent-units` records that one matched pair is one independent observation, `restart-scoped` that each pair describes one session state, and the default `unconfirmed` records nothing. A counterbalanced order is a scheduling property; it does not establish independence by itself. Only `independent-units` unlocks the paired decision, and the summary reports the sessions that actually contributed rather than the block count you planned.
+- **Lock the plan before recording.** Confirm the plan before entering values. The objective, the factor and its labels, the order seed, the primary metric, the margin, the pair and block counts and the guardrail definitions are then frozen, so a recorded value cannot be relabelled as a different metric. Revising the plan is an explicit action that clears the values and the guardrail outcomes it would invalidate.
 
 - **Blocks.** Distribute pairs across sessions or reboot blocks with the planner's block field. Five captures after one reboot are one observation of one system state, not five independent ones.
 - **Restart-dependent changes.** Driver installs and power-plan changes may need a restart; the Windows 11 Game Mode toggle does not. When a restart is part of the protocol it is an experimental control: reboot both states, with equal restart, wait and warm-up, and treat each block as one observation of one system state rather than as a requirement of the feature.
@@ -38,6 +40,8 @@ For each state report: number of runs, mean, sample standard deviation, coeffici
 For each usable pair compute `delta = B − A` in native units, then transform for direction: a lower-is-better metric such as p99 frame time uses `effect = −delta`, so positive always means better. Report every pair value, the mean, the median, the pair-to-pair SD and the number of pairs. Optionally report `mean effect / |baseline mean|` as a relative change; never divide by zero and never mix FPS and milliseconds.
 
 With at least two pairs, a 95% paired interval is `mean ± t(n−1, 0.975) × SD / √n`. The interval describes the mean difference under an approximately symmetric, independent-pair model. Fewer pairs, one session or a changed scene make it descriptive. Do not bootstrap frames, and do not describe an interval as a probability that the change works.
+
+Keep the decision as conservative as the recording. Zero pair-to-pair spread, an interval narrower than the smallest step the recorded values can show, and fewer than three pairs are `not enough usable evidence`, not a precise result: the arithmetic can look exact when the measurement cannot. Harm is still reported when the interval sits below minus the margin, however coarse the interval is.
 
 ## Decision vocabulary
 
@@ -74,7 +78,11 @@ python3 skills/game-optimizer/scripts/plan-runs.py \
 python3 skills/game-optimizer/scripts/compare-runs.py plan.json
 ```
 
-The manifest is `matched-run-manifest` version 1: `primaryMetric` (id, unit, direction, minimumWorthwhile), `guardrails` with a `met` value, `conditions`, optional `comparisonScope`/`declaredChanges`, and `runs` with `id`, `pairId`, `state`, `status`, `conditions` and `metrics`. Fill one value per run, set `status` to `ok` (or `excluded`/`missing`), then compare. `evidence` is `planned`, `synthetic` or `observed`: synthetic practice data must say so in the report.
+The manifest is `matched-run-manifest` version 1: `primaryMetric` (id, unit, direction, minimumWorthwhile), `guardrails` with a `met` value, `conditions`, `independence`, optional `comparisonScope`/`declaredChanges`, and `runs` with `id`, `pairId`, `state`, `status`, `conditions`, `note` and `metrics`. Fill one value per run, set `status` to `ok` (or `excluded`/`missing`), then compare.
+
+`evidence` is `planned`, `synthetic` or `observed`, and it is declared, not inferred. Practice values stay `synthetic` through review, editing, export and re-import; editing an invented value does not promote it, and a document is not `observed` merely because some runs failed or were excluded.
+
+Required conditions need a usable value in both states. An absent, null or blank game, build, scene, capture method or version, metric definition, frame stream or workload leaves the comparison unestablished, and two nulls are not a match. A declared package change needs a recorded, stable value in each state; the declaration alone is not evidence. Keep each run's exclusion note, because it is the only record of why a pair is missing.
 
 Compare the same metric definitions: frame-time p50/p95/p99/max, average FPS, over-budget count, sample count/duration, plus relevant quality/latency/power signals. Define percentiles and units. Per-frame intervals and overlay interval averages are different; generated/displayed frames are different from rendered frames. FPS is not input latency. Align timestamps before claiming coincidence; otherwise compare windows. Unavailable sensors remain unavailable.
 

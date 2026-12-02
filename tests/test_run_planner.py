@@ -75,6 +75,7 @@ class RunPlannerTests(unittest.TestCase):
                          ["s1a", "s2a", "s3a", "s4a", "s5a", "s1b", "s2b", "s3b", "s4b", "s5b"])
         self.assertEqual(PLAN.to_manifest(plan)["pairs"], 0)
         self.assertEqual(PLAN.to_manifest(plan)["design"], "sequential-before-after")
+        self.assertEqual(PLAN.to_manifest(plan)["independence"], "unconfirmed")
 
     def test_invalid_inputs(self):
         for case in GOLDEN["invalid"]:
@@ -122,6 +123,7 @@ class RunPlannerTests(unittest.TestCase):
             manifest = json.loads(target.read_text(encoding="utf-8"))
             self.assertEqual(manifest["kind"], "matched-run-manifest")
             self.assertEqual(manifest["evidence"], "planned")
+            self.assertEqual(manifest["independence"], "unconfirmed")
             self.assertEqual(manifest["design"], "counterbalanced-pairs")
             self.assertEqual(len(manifest["runs"]), 12)
             self.assertTrue(all(run["metrics"] == {} for run in manifest["runs"]))
@@ -140,6 +142,10 @@ class RunPlannerTests(unittest.TestCase):
                                                "--design", "sequential-before-after").stdout)
             self.assertEqual(before_then_after["order"], "AAAAAABBBBBB")
             self.assertTrue(all("pairId" not in item for item in before_then_after["runs"]))
+
+            declared = json.loads(run(*base, "--json", "--independence", "independent-units").stdout)
+            self.assertEqual(declared["independence"], "independent-units")
+            self.assertEqual(run(*base, "--independence", "nope").returncode, 2)
 
             self.assertEqual(run("--objective", "x").returncode, 2)
             self.assertEqual(run(*base, "--design", "nope").returncode, 2)

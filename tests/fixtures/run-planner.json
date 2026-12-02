@@ -17,14 +17,7 @@
         "minimumWorthwhile": 3,
         "guardrails": ["Image quality accepted", "No new crash or thermal warning"]
       },
-      "expect": {
-        "order": "BAABBAABBAAB",
-        "blockOrder": "1,1,2,2,1,1,2,2,1,1,2,2",
-        "experimentId": "e9fd2287",
-        "runs": 12,
-        "pairsA": 6,
-        "pairsB": 6
-      }
+      "expect": { "order": "BAABBAABBAAB", "blockOrder": "1,1,2,2,1,1,2,2,1,1,2,2", "experimentId": "a386d47b", "runs": 12, "pairsA": 6, "pairsB": 6 }
     },
     {
       "name": "four pairs in one block",
@@ -42,14 +35,7 @@
         "minimumWorthwhile": null,
         "guardrails": []
       },
-      "expect": {
-        "order": "ABBABAAB",
-        "blockOrder": "1,1,1,1,1,1,1,1",
-        "experimentId": "e897f325",
-        "runs": 8,
-        "pairsA": 4,
-        "pairsB": 4
-      }
+      "expect": { "order": "ABBABAAB", "blockOrder": "1,1,1,1,1,1,1,1", "experimentId": "92aa6370", "runs": 8, "pairsA": 4, "pairsB": 4 }
     },
     {
       "name": "eight pairs spread over four blocks",
@@ -67,14 +53,7 @@
         "minimumWorthwhile": 5,
         "guardrails": ["Same scene and route"]
       },
-      "expect": {
-        "order": "ABBABABAABABBAAB",
-        "blockOrder": "1,1,2,2,3,3,4,4,1,1,2,2,3,3,4,4",
-        "experimentId": "89998251",
-        "runs": 16,
-        "pairsA": 8,
-        "pairsB": 8
-      }
+      "expect": { "order": "ABBABABAABABBAAB", "blockOrder": "1,1,2,2,3,3,4,4,1,1,2,2,3,3,4,4", "experimentId": "507015f2", "runs": 16, "pairsA": 8, "pairsB": 8 }
     },
     {
       "name": "a permanent before/after plan records every capture in order",
@@ -93,15 +72,7 @@
         "guardrails": ["Same scene and route"],
         "design": "sequential-before-after"
       },
-      "expect": {
-        "order": "AAABBB",
-        "blockOrder": "1,2,1,1,2,1",
-        "experimentId": "156b1142",
-        "runs": 6,
-        "pairsA": 3,
-        "pairsB": 3,
-        "design": "sequential-before-after"
-      }
+      "expect": { "order": "AAABBB", "blockOrder": "1,2,1,1,2,1", "experimentId": "b506414f", "runs": 6, "pairsA": 3, "pairsB": 3, "design": "sequential-before-after" }
     }
   ],
   "invalid": [
@@ -137,7 +108,19 @@
     },
     {
       "name": "too many guardrails",
-      "input": { "objective": "x", "factorName": "f", "stateA": "a", "stateB": "b", "pairs": 4, "blocks": 1, "seed": "s", "metricId": "m", "metricUnit": "u", "direction": "higher", "guardrails": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"] },
+      "input": {
+        "objective": "x",
+        "factorName": "f",
+        "stateA": "a",
+        "stateB": "b",
+        "pairs": 4,
+        "blocks": 1,
+        "seed": "s",
+        "metricId": "m",
+        "metricUnit": "u",
+        "direction": "higher",
+        "guardrails": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
+      },
       "error": "at most 10"
     }
   ]

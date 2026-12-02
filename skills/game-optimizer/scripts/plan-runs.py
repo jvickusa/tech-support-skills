@@ -16,6 +16,7 @@ MAX_BLOCKS = 12
 MAX_GUARDRAILS = 10
 MAX_BYTES = 64 * 1024
 DESIGNS = ("counterbalanced-pairs", "sequential-before-after")
+INDEPENDENCE = ("independent-units", "restart-scoped", "unconfirmed")
 
 
 def fnv1a(value):
@@ -34,6 +35,15 @@ class Order:
     def next(self, bound):
         self.state = (self.state * 1664525 + 1013904223) & 0xFFFFFFFF
         return (self.state * bound) // 4294967296
+
+
+def _number_text(value):
+    """Match JavaScript String(number) in the identity string the website hashes."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
+    if float(value) == int(value):
+        return str(int(value))
+    return repr(value)
 
 
 def _text(value, field, limit, errors):
@@ -81,6 +91,9 @@ def plan_runs(source):
     design = source.get("design", "counterbalanced-pairs")
     if design not in DESIGNS:
         errors.append('Design must be "counterbalanced-pairs" or "sequential-before-after".')
+    independence = source.get("independence", "unconfirmed")
+    if independence not in INDEPENDENCE:
+        errors.append("Independence must be one of " + ", ".join(INDEPENDENCE) + ".")
     guardrails = []
     raw_guardrails = source.get("guardrails") or []
     if not isinstance(raw_guardrails, list) or len(raw_guardrails) > MAX_GUARDRAILS:
@@ -133,7 +146,12 @@ def plan_runs(source):
     plan = {
         "method": METHOD,
         "design": design,
-        "experimentId": format(fnv1a(f"{objective}|{seed}|{pairs}|{blocks}"), "08x"),
+        "experimentId": format(fnv1a("|".join([
+            objective, factor, state_a, state_b, metric_id, metric_unit, direction,
+            "none" if margin is None else _number_text(margin),
+            design, str(pairs), str(blocks), " | ".join(guardrails), seed,
+        ])), "08x"),
+        "independence": independence,
         "objective": objective,
         "factor": {"name": factor, "a": state_a, "b": state_b},
         "primaryMetric": {"id": metric_id, "unit": metric_unit, "direction": direction,
@@ -197,6 +215,7 @@ def to_manifest(plan):
         "factor": plan["factor"],
         "primaryMetric": plan["primaryMetric"],
         "guardrails": plan["guardrails"],
+        "independence": plan["independence"],
         "conditions": {},
         "comparisonScope": "single-change",
         "declaredChanges": [],
@@ -222,6 +241,7 @@ def main(argv=None):
     parser.add_argument("--margin", type=float, default=None)
     parser.add_argument("--guardrail", action="append", default=[], dest="guardrails")
     parser.add_argument("--design", default="counterbalanced-pairs", choices=list(DESIGNS))
+    parser.add_argument("--independence", default="unconfirmed", choices=list(INDEPENDENCE))
     parser.add_argument("--json", action="store_true", help="Print the plan as JSON.")
     parser.add_argument("--out", help="Write the fillable manifest to this path.")
     parser.add_argument("--force", action="store_true", help="Replace an existing --out file.")
@@ -232,9 +252,9 @@ def main(argv=None):
         "stateA": args.state_a, "stateB": args.state_b, "pairs": args.pairs,
         "blocks": args.blocks, "seed": args.seed, "metricId": args.metric_id,
         "metricUnit": args.unit, "direction": args.direction,
-        "minimumWorthwhile": args.margin, "guardrails": args.guardrails,
-        "design": args.design,
-    })
+                    "minimumWorthwhile": args.margin, "guardrails": args.guardrails,
+            "design": args.design, "independence": args.independence,
+        })
     if not result["ok"]:
         for error in result["errors"]:
             print(error, file=sys.stderr)

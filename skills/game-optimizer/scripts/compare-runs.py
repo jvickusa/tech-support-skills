@@ -1,9 +1,9 @@
 """Compare a matched-run manifest using matched-runs-v1.
 
-Reads one local JSON file, checks that the evidence, the conditions, the pair set
-and the guardrails support a comparison, then reports descriptive and paired
-statistics with the decision it can actually justify. No network access, no
-benchmark execution and no file writes.
+Reads one local JSON file, checks that the evidence, the conditions, the declared
+independence, the pair set and the guardrails support a comparison, then reports
+descriptive and paired statistics with the decision it can actually justify.
+No network access, no benchmark execution and no file writes.
 """
 import argparse
 import json
@@ -17,10 +17,13 @@ MAX_RUNS = 48
 MAX_CONDITIONS = 40
 MAX_CONDITION_TEXT = 200
 MAX_CONDITION_KEY = 60
+MAX_NOTE = 200
 MAX_MAGNITUDE = 1e12
+MIN_PAIRS_FOR_INFERENCE = 3
 EVIDENCE = {"planned", "synthetic", "observed"}
 STATUSES = {"planned", "ok", "missing", "excluded", "failed", "abandoned"}
 DESIGNS = {"counterbalanced-pairs", "sequential-before-after"}
+INDEPENDENCE = ("independent-units", "restart-scoped", "unconfirmed")
 REQUIRED_CONDITIONS = ("game", "build", "scene", "capture.method", "capture.version",
                        "metric.definition", "frameStream", "workload")
 PACKAGE_KEYS = {"hardware.cpu", "hardware.gpu", "hardware.memory", "hardware.motherboard",
@@ -74,6 +77,15 @@ def display_condition(value):
     if is_number(value):
         return number_identity(value)
     return str(value)
+
+
+def usable_condition(value):
+    """A recorded value only identifies a condition when it says something."""
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return bool(value.strip())
+    return True
 
 
 def ordinary_sum(values):
@@ -183,6 +195,20 @@ def read_metric_value(metrics, metric_id, run_id, errors):
     return float(raw)
 
 
+def read_note(item, run_id, errors):
+    raw = item.get("note")
+    if raw is None:
+        return ""
+    if not isinstance(raw, str):
+        errors.append(f"Run {run_id} must give its note as text.")
+        return ""
+    note = raw.strip()
+    if len(note) > MAX_NOTE:
+        errors.append(f"Run {run_id} has a note longer than {MAX_NOTE} characters.")
+        return note[:MAX_NOTE]
+    return note
+
+
 def state_condition(runs, key):
     present = [run for run in runs if key in run["conditions"]]
     if not runs or not present:
@@ -198,12 +224,13 @@ def empty_result(errors, warnings):
         "ok": False, "errors": errors, "warnings": warnings, "evidence": "planned",
         "design": None, "experimentId": "", "objective": "", "factor": None, "metric": None,
         "comparability": {"comparable": False, "reason": "condition-unestablished",
-                          "matching": [], "differing": [], "unestablished": [],
+                          "matching": [], "differing": [], "unestablished": [], "unknown": [],
                           "missingRequired": [], "unstable": [], "declared": []},
         "states": {"a": None, "b": None}, "pairs": [], "blocks": [], "excluded": [],
         "delta": None, "interval": None, "resolution": {"decimals": 0, "observedStep": None},
         "guardrails": {"entries": [], "failed": [], "unknown": []},
-        "independence": {"unit": "none", "sessions": 0, "inference": "withheld",
+        "independence": {"unit": "none", "declared": "unconfirmed", "declaredSessions": 0,
+                         "sessions": 0, "pairs": 0, "inference": "withheld",
                          "note": "The manifest is invalid."},
         "counts": {"recorded": 0, "usable": 0, "planned": 0},
         "decision": "incomparable", "decisionReason": "invalid-input",
@@ -229,6 +256,12 @@ def compare_runs(source):
     if evidence not in EVIDENCE:
         errors.append('evidence must be "planned", "synthetic" or "observed".')
     evidence_label = evidence if evidence in ("synthetic", "observed") else "planned"
+
+    declared_independence = source.get("independence")
+    if declared_independence is not None and declared_independence not in INDEPENDENCE:
+        errors.append("independence must be one of " + ", ".join(INDEPENDENCE) + ".")
+        declared_independence = None
+    independence_label = declared_independence or "unconfirmed"
 
     design = source.get("design") if source.get("design") in DESIGNS else None
     if design is None:
@@ -391,6 +424,7 @@ def compare_runs(source):
             "id": run_id, "pairId": pair_id, "blockId": block_id, "sequence": sequence,
             "state": state or "A", "status": status or "missing",
             "conditions": conditions, "value": value,
+            "note": read_note(item, run_id or str(index + 1), errors),
         })
 
     identifiers = [run["id"] for run in runs if run["id"]]
@@ -465,7 +499,8 @@ def compare_runs(source):
     planned_runs = [run for run in runs if run["status"] == "planned"]
     excluded = [{"id": run["id"],
                  "reason": f"no {metric_id} value" if run["status"] == "ok"
-                 else f"status {run['status']}"} for run in runs if not usable(run)]
+                 else f"status {run['status']}",
+                 "note": run["note"]} for run in runs if not usable(run)]
 
     state_a_runs = [run for run in usable_runs if run["state"] == "A"]
     state_b_runs = [run for run in usable_runs if run["state"] == "B"]
@@ -490,8 +525,11 @@ def compare_runs(source):
             first = next((run for run in state_a_runs if run["pairId"] == pair_id), None)
             second = next((run for run in state_b_runs if run["pairId"] == pair_id), None)
             if first is None or second is None:
+                lost = next((run for run in runs if run["pairId"] == pair_id
+                             and run["state"] == ("B" if first else "A") and not usable(run)), None)
                 excluded.append({"id": pair_id,
-                                 "reason": "no usable A run" if first is None else "no usable B run"})
+                                 "reason": "no usable A run" if first is None else "no usable B run",
+                                 "note": lost["note"] if lost else ""})
                 continue
             difference = second["value"] - first["value"]
             pairs.append({"pairId": pair_id, "blockId": first["blockId"],
@@ -514,6 +552,7 @@ def compare_runs(source):
     matching = []
     differing = []
     unestablished = []
+    unknown = []
     unstable = []
     for key in all_keys:
         first = state_condition(state_a_runs, key)
@@ -524,13 +563,23 @@ def compare_runs(source):
         if first["kind"] == "absent" or second["kind"] == "absent":
             unestablished.append(key)
             continue
-        if canonical(first["value"]) == canonical(second["value"]):
-            matching.append(key)
+        a_value = first["value"]
+        b_value = second["value"]
+        required = key in REQUIRED_CONDITIONS
+        if required and (not usable_condition(a_value) or not usable_condition(b_value)):
+            unknown.append(key)
+            unestablished.append(key)
+            continue
+        if canonical(a_value) == canonical(b_value):
+            if usable_condition(a_value):
+                matching.append(key)
+            else:
+                unknown.append(key)
             continue
         differing.append({
             "key": key,
-            "a": display_condition(first["value"]), "aType": condition_type(first["value"]),
-            "b": display_condition(second["value"]), "bType": condition_type(second["value"]),
+            "a": display_condition(a_value), "aType": condition_type(a_value),
+            "b": display_condition(b_value), "bType": condition_type(b_value),
             "declared": key in declared,
         })
     missing_required = [key for key in REQUIRED_CONDITIONS if key in unestablished]
@@ -545,16 +594,27 @@ def compare_runs(source):
         reason = "established"
     comparable = reason == "established"
 
+    # A declaration is not evidence: every declared package change needs a usable value in
+    # both states and must be observed as a stable difference.
     for key in declared:
-        if key not in {item["key"] for item in differing}:
-            warnings.append(f"Declared change {key} was not observed between the two states.")
+        if key in unestablished or key in unknown:
+            errors.append(f"Declared change {key} must carry a recorded value in both states.")
+        elif key not in {item["key"] for item in differing}:
+            errors.append(f"Declared change {key} is not a stable difference between the two "
+                          "states, so the declaration alone is not evidence.")
+    if errors:
+        return empty_result(errors, warnings)
+
     if undeclared:
         warnings.append("Runs differ on " + ", ".join(item["key"] for item in undeclared)
                         + "; those differences are not declared, so the comparison is not usable.")
     if missing_required:
         warnings.append("Required conditions are not established in one or both states: "
                         + ", ".join(missing_required)
-                        + ". An absent value on both sides is not agreement.")
+                        + ". An absent or unknown value on both sides is not agreement.")
+    if unknown:
+        warnings.append("These conditions were recorded as null or blank: " + ", ".join(unknown)
+                        + ". A recorded unknown is not a shared value.")
     if unstable:
         warnings.append("A condition changed inside one state: "
                         + ", ".join(item["key"] for item in unstable)
@@ -594,12 +654,12 @@ def compare_runs(source):
                 }
 
     failed = [entry["id"] for entry in guardrail_entries if entry["met"] is False]
-    unknown = [entry["id"] for entry in guardrail_entries if entry["met"] is None]
+    unknown_guardrails = [entry["id"] for entry in guardrail_entries if entry["met"] is None]
     if failed:
         warnings.append("Guardrail " + ", ".join(failed)
                         + " failed. That change is not acceptable on this evidence, whatever the average did.")
-    if unknown:
-        warnings.append("Guardrail " + ", ".join(unknown)
+    if unknown_guardrails:
+        warnings.append("Guardrail " + ", ".join(unknown_guardrails)
                         + " is unrecorded, so no change can be kept yet.")
     if interval and interval["zeroSpread"]:
         warnings.append("Every pair shows the same difference, so the interval has no width. "
@@ -607,9 +667,16 @@ def compare_runs(source):
     if interval and interval["narrowerThanStep"]:
         warnings.append("The interval is narrower than the smallest step the recorded values can show. "
                         "Read it as a repeatable direction, not a precise size.")
-    if design == "counterbalanced-pairs" and block_count == 1 and len(pairs) >= 2:
+
+    sessions = len({run["blockId"] for run in usable_runs})
+    if design == "counterbalanced-pairs" and sessions == 1 and len(pairs) >= 2:
         warnings.append("All pairs came from one session. The interval describes within-session variation, "
                         "not behaviour across reboots.")
+    if design == "counterbalanced-pairs" and independence_label == "independent-units" \
+            and sessions < len(pairs):
+        warnings.append(f"{len(pairs)} pairs were recorded across {sessions} session"
+                        f"{'' if sessions == 1 else 's'}, so the recorded structure does not by itself "
+                        "support one independent unit per pair. State the pairing in the report.")
     if len(block_summaries) > 1:
         signs = {0 if block["meanEffect"] == 0 else (1 if block["meanEffect"] > 0 else -1)
                  for block in block_summaries}
@@ -623,6 +690,17 @@ def compare_runs(source):
                             "the effect repeats there.")
     if evidence_label == "synthetic":
         warnings.append("Practice data: synthetic values show the arithmetic, not a machine result.")
+    if design == "counterbalanced-pairs" and independence_label != "independent-units":
+        warnings.append(
+            "Independence is declared restart-scoped: each pair describes one restart state, so the "
+            "summaries below are descriptive and no decision is issued."
+            if independence_label == "restart-scoped"
+            else "This manifest does not declare what one pair represents, so the summaries below are "
+                 "descriptive and no decision is issued.")
+
+    precise = interval is not None and not interval["zeroSpread"] \
+        and not interval["narrowerThanStep"] and delta is not None \
+        and delta["n"] >= MIN_PAIRS_FOR_INFERENCE
 
     decision, decision_reason, decision_basis = "inconclusive", "interval-spans-margin", "interval"
     if evidence_label == "planned":
@@ -639,34 +717,52 @@ def compare_runs(source):
         decision, decision_reason, decision_basis = "incomparable", reason, "condition"
     elif failed:
         decision, decision_reason, decision_basis = "degradation", "guardrail-failed", "guardrail"
-    elif unknown:
+    elif unknown_guardrails:
         decision, decision_reason, decision_basis = "insufficient-evidence", "guardrail-unrecorded", "guardrail"
     elif design == "sequential-before-after":
         decision, decision_reason, decision_basis = ("insufficient-evidence",
                                                      "design-withholds-inference", "design")
+    elif independence_label != "independent-units":
+        decision, decision_reason, decision_basis = ("insufficient-evidence",
+                                                     "independence-unconfirmed", "independence")
     elif margin is None:
         decision, decision_reason, decision_basis = "insufficient-evidence", "no-margin", "evidence"
     elif interval is None:
         decision, decision_reason, decision_basis = "insufficient-evidence", "fewer-than-two-pairs", "evidence"
+    elif interval["upper"] < -margin:
+        # Harm is reported even when the interval is coarse.
+        decision, decision_reason, decision_basis = "degradation", "interval-below-margin", "interval"
+    elif not precise:
+        decision, decision_basis = "insufficient-evidence", "interval"
+        decision_reason = ("zero-spread" if interval["zeroSpread"]
+                           else "below-resolution" if interval["narrowerThanStep"]
+                           else "small-sample")
     elif interval["lower"] > margin:
         decision, decision_reason, decision_basis = "improvement", "interval-above-margin", "interval"
-    elif interval["upper"] < -margin:
-        decision, decision_reason, decision_basis = "degradation", "interval-below-margin", "interval"
     elif interval["lower"] >= -margin and interval["upper"] <= margin:
         decision, decision_reason, decision_basis = "equivalent", "interval-inside-margin", "interval"
 
     if design == "sequential-before-after":
         independence = {
-            "unit": "individual run in one phase", "sessions": block_count, "inference": "withheld",
-            "note": "Before and after a permanent change are two groups, not matched pairs. The summaries "
-                    "are descriptive: nothing here isolates the part you changed from the time, patches and "
-                    "background load that also moved.",
+            "unit": "individual run in one phase", "declared": independence_label,
+            "declaredSessions": block_count, "sessions": sessions, "pairs": 0,
+            "inference": "withheld",
+            "note": "Before and after a permanent change are two groups, not matched pairs, so "
+                    "matched-pair inference does not apply. The summaries are descriptive: nothing here "
+                    "isolates the part you changed from the time, patches and background load that also "
+                    "moved.",
         }
     else:
         independence = {
-            "unit": "matched pair", "sessions": block_count, "inference": "paired-t",
-            "note": f"Independent unit: one matched pair. {block_count} session(s) contributed; pairs recorded "
-                    "inside one session are not reboot-level observations.",
+            "unit": "matched pair", "declared": independence_label,
+            "declaredSessions": block_count, "sessions": sessions, "pairs": len(pairs),
+            "inference": "paired-t" if independence_label == "independent-units" else "withheld",
+            "note": (f"Independent unit: one matched pair, declared by the recorder. {sessions} session"
+                     f"{'' if sessions == 1 else 's'} contributed; pairs recorded inside one session are "
+                     "not reboot-level observations.")
+            if independence_label == "independent-units"
+            else f'Independent unit: not established. The manifest declares "{independence_label}", '
+                 "so the pair values are reported without a decision.",
         }
 
     definition = document_conditions.get("metric.definition")
@@ -680,13 +776,13 @@ def compare_runs(source):
         },
         "comparability": {
             "comparable": comparable, "reason": reason, "matching": matching,
-            "differing": differing, "unestablished": unestablished,
+            "differing": differing, "unestablished": unestablished, "unknown": unknown,
             "missingRequired": missing_required, "unstable": unstable, "declared": declared,
         },
         "states": states, "pairs": pairs, "blocks": block_summaries, "excluded": excluded,
         "delta": delta, "interval": interval,
         "resolution": {"decimals": decimals_of(usable_values), "observedStep": step},
-        "guardrails": {"entries": guardrail_entries, "failed": failed, "unknown": unknown},
+        "guardrails": {"entries": guardrail_entries, "failed": failed, "unknown": unknown_guardrails},
         "independence": independence,
         "counts": {"recorded": len(runs), "usable": len(usable_runs), "planned": len(planned_runs)},
         "decision": decision, "decisionReason": decision_reason, "decisionBasis": decision_basis,
@@ -712,14 +808,19 @@ def render(result):
     def number(value):
         return format_number(value, unit, decimals)
 
+    independence = result["independence"]
     lines = [
         f"Matched-run comparison ({result['evidence']}, {result['design']})",
         f"Experiment: {result['experimentId']} — {result['objective']}",
         f"Metric: {result['metric']['id']} ({unit}), {result['metric']['direction']} is better",
         f"Decision: {result['decision']} ({result['decisionReason']}, based on {result['decisionBasis']})",
-        "",
-        "Descriptive summary of every usable run:",
+        f"Independence: declared {independence['declared']}; unit {independence['unit']}; "
+        f"{independence['sessions']} contributing session"
+        f"{'' if independence['sessions'] == 1 else 's'}",
     ]
+    if result["design"] == "sequential-before-after":
+        lines.append("Matched-pair inference: not applicable to a before/after design")
+    lines.extend(["", "Descriptive summary of every usable run:"])
     for label, state in (("A", result["states"]["a"]), ("B", result["states"]["b"])):
         if state is None:
             lines.append(f"  {label}: unavailable")
@@ -764,15 +865,18 @@ def render(result):
             for item in result["comparability"]["differing"]))
     if result["comparability"]["missingRequired"]:
         lines.append("  not established: " + ", ".join(result["comparability"]["missingRequired"]))
+    if result["comparability"]["unknown"]:
+        lines.append("  recorded as null or blank: " + ", ".join(result["comparability"]["unknown"]))
     if result["guardrails"]["entries"]:
         lines.append("Guardrails: " + "; ".join(
             f"{entry['id']} {entry['label']} = "
             + ("met" if entry["met"] is True else "failed" if entry["met"] is False else "unrecorded")
             for entry in result["guardrails"]["entries"]))
     if result["excluded"]:
-        lines.append("Left out: " + "; ".join(f"{item['id']} ({item['reason']})"
-                                              for item in result["excluded"]))
-    lines.append("Independence: " + result["independence"]["note"])
+        lines.append("Left out: " + "; ".join(
+            f"{item['id']} ({item['reason']}{': ' + item['note'] if item.get('note') else ''})"
+            for item in result["excluded"]))
+    lines.append("Independence: " + independence["note"])
     if result["warnings"]:
         lines.extend(["", "Before using this comparison:"]
                      + [f"- {item}" for item in result["warnings"]])

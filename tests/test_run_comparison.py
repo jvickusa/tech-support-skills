@@ -86,6 +86,8 @@ class RunComparisonTests(unittest.TestCase):
                         self.check_numbers(result["interval"], wants["interval"], "interval")
                 if wants.get("zeroSpread"):
                     self.assertTrue(result["interval"]["zeroSpread"])
+                if wants.get("narrowerThanStep"):
+                    self.assertTrue(result["interval"]["narrowerThanStep"])
                 if wants.get("states"):
                     for state in ("a", "b"):
                         summary = result["states"][state]
@@ -121,6 +123,12 @@ class RunComparisonTests(unittest.TestCase):
                     listed = [item["id"] for item in result["excluded"]]
                     for run_id in wants["excluded"]:
                         self.assertIn(run_id, listed)
+                if wants.get("excludedNotes"):
+                    notes = {item["id"]: item.get("note", "") for item in result["excluded"]}
+                    for run_id, note in wants["excludedNotes"].items():
+                        self.assertEqual(notes.get(run_id), note, run_id)
+                if wants.get("unknown"):
+                    self.assertEqual(comparability["unknown"], wants["unknown"])
                 if wants.get("counts"):
                     self.assertEqual(result["counts"], wants["counts"])
                 if wants.get("blocks"):
@@ -161,6 +169,34 @@ class RunComparisonTests(unittest.TestCase):
         self.assertEqual(result["comparability"]["reason"], "condition-unestablished")
         self.assertIn("frameStream", result["comparability"]["missingRequired"])
         self.assertEqual(result["decision"], "incomparable")
+
+    def test_independence_must_be_declared_before_a_decision(self):
+        case = case_named("a restart-scoped declaration keeps the pair values descriptive")
+        result = COMPARE.compare_runs(build(case))
+        self.assertEqual(result["independence"]["declared"], "restart-scoped")
+        self.assertEqual(result["independence"]["inference"], "withheld")
+        self.assertEqual(result["decision"], "insufficient-evidence")
+        self.assertEqual(result["decisionReason"], "independence-unconfirmed")
+        self.assertEqual(result["decisionBasis"], "independence")
+        self.assertIn("restart-scoped", " ".join(result["warnings"]))
+
+    def test_reports_the_sessions_that_contributed(self):
+        document = build(CASES[0])
+        document["blocks"] = 6
+        result = COMPARE.compare_runs(document)
+        self.assertEqual(result["independence"]["declaredSessions"], 6)
+        self.assertEqual(result["independence"]["sessions"], 1)
+        self.assertIn("one session", " ".join(result["warnings"]))
+
+    def test_practice_provenance_and_exclusion_notes_reach_the_summary(self):
+        case = case_named("an exclusion keeps the reason the reader wrote")
+        result = COMPARE.compare_runs(build(case))
+        self.assertEqual(result["evidence"], "synthetic")
+        text = COMPARE.render(result)
+        self.assertIn("Matched-run comparison (synthetic", text)
+        self.assertIn("Practice data", text)
+        self.assertIn("alt-tab stole focus", text)
+        self.assertIn("Independence: declared", text)
 
     def test_permanent_upgrade_withholds_inference(self):
         case = case_named("a permanent upgrade is descriptive only")
@@ -240,6 +276,9 @@ class RunComparisonTests(unittest.TestCase):
             path.write_text("{", encoding="utf-8")
             self.assertEqual(run(str(path)).returncode, 2)
             path.write_text('{"schemaVersion":1,"schemaVersion":1}', encoding="utf-8")
+            self.assertEqual(run(str(path)).returncode, 2)
+            # json.loads decodes \u0065vidence, so the duplicate must be refused here too.
+            path.write_text('{"evidence":"observed","\\u0065vidence":"synthetic"}', encoding="utf-8")
             self.assertEqual(run(str(path)).returncode, 2)
             self.assertEqual(run(str(Path(directory) / "missing.json")).returncode, 2)
             path.write_bytes(b" " * (COMPARE.MAX_BYTES + 1))
