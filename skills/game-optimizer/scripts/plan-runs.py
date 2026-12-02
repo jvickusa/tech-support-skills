@@ -15,6 +15,7 @@ MAX_PAIRS = 24
 MAX_BLOCKS = 12
 MAX_GUARDRAILS = 10
 MAX_BYTES = 64 * 1024
+DESIGNS = ("counterbalanced-pairs", "sequential-before-after")
 
 
 def fnv1a(value):
@@ -77,6 +78,9 @@ def plan_runs(source):
         if isinstance(margin, bool) or not isinstance(margin, (int, float)) \
                 or not math.isfinite(margin) or margin <= 0:
             errors.append("The minimum worthwhile change must be a positive number, or left empty.")
+    design = source.get("design", "counterbalanced-pairs")
+    if design not in DESIGNS:
+        errors.append('Design must be "counterbalanced-pairs" or "sequential-before-after".')
     guardrails = []
     raw_guardrails = source.get("guardrails") or []
     if not isinstance(raw_guardrails, list) or len(raw_guardrails) > MAX_GUARDRAILS:
@@ -94,26 +98,41 @@ def plan_runs(source):
 
     order = Order(seed)
     orders = ["AB" if index < math.ceil(pairs / 2) else "BA" for index in range(pairs)]
-    for index in range(len(orders) - 1, 0, -1):
-        swap = order.next(index + 1)
-        orders[index], orders[swap] = orders[swap], orders[index]
+    if design == "counterbalanced-pairs":
+        for index in range(len(orders) - 1, 0, -1):
+            swap = order.next(index + 1)
+            orders[index], orders[swap] = orders[swap], orders[index]
 
     runs = []
-    for pair, sequence in enumerate(orders):
-        for offset, state in enumerate(sequence):
-            runs.append({
-                "id": f"p{pair + 1}{state.lower()}",
-                "pairId": f"p{pair + 1}",
-                "blockId": (pair % blocks) + 1,
-                "sequence": offset + 1,
-                "state": state,
-                "label": state_a if state == "A" else state_b,
-                "status": "planned",
-                "metrics": {},
-            })
+    if design == "counterbalanced-pairs":
+        for pair, sequence in enumerate(orders):
+            for offset, state in enumerate(sequence):
+                runs.append({
+                    "id": f"p{pair + 1}{state.lower()}",
+                    "pairId": f"p{pair + 1}",
+                    "blockId": (pair % blocks) + 1,
+                    "sequence": offset + 1,
+                    "state": state,
+                    "label": state_a if state == "A" else state_b,
+                    "status": "planned",
+                    "metrics": {},
+                })
+    else:
+        for state in ("A", "B"):
+            for row in range(1, pairs + 1):
+                runs.append({
+                    "id": f"s{row}{state.lower()}",
+                    "blockId": ((row - 1) % blocks) + 1,
+                    "sequence": 1,
+                    "state": state,
+                    "label": state_a if state == "A" else state_b,
+                    "status": "planned",
+                    "metrics": {},
+                })
 
     plan = {
         "method": METHOD,
+        "design": design,
         "experimentId": format(fnv1a(f"{objective}|{seed}|{pairs}|{blocks}"), "08x"),
         "objective": objective,
         "factor": {"name": factor, "a": state_a, "b": state_b},
@@ -128,13 +147,13 @@ def plan_runs(source):
         "order": "".join(run["state"] for run in runs),
         "blockOrder": ",".join(str(run["blockId"]) for run in runs),
         "sheet": sheet_lines(objective, factor, state_a, state_b, pairs, blocks, seed,
-                             metric_id, metric_unit, direction, margin, guardrails, orders),
+                             metric_id, metric_unit, direction, margin, guardrails, design, orders),
     }
     return {"ok": True, "plan": plan, "errors": []}
 
 
 def sheet_lines(objective, factor, state_a, state_b, pairs, blocks, seed,
-                metric_id, metric_unit, direction, margin, guardrails, orders):
+                metric_id, metric_unit, direction, margin, guardrails, design, orders):
     margin_text = "not set" if margin is None else f"{margin} {metric_unit}"
     lines = [
         f"Matched trial sheet ({METHOD})",
@@ -144,15 +163,24 @@ def sheet_lines(objective, factor, state_a, state_b, pairs, blocks, seed,
         f"Primary metric: {metric_id} ({metric_unit}), {direction} is better",
         f"Minimum worthwhile change: {margin_text}",
         f"Order seed: {seed}",
-        f"Design: {pairs} matched pairs in {blocks} block(s)",
     ]
     if guardrails:
         lines.append("Guardrails: " + "; ".join(guardrails))
-    lines.extend(["", "Run this order, one pair at a time. Record one summary per run.", ""])
-    for index, sequence in enumerate(orders):
-        block = (index % blocks) + 1
-        steps = " then ".join(state_a if state == "A" else state_b for state in sequence)
-        lines.append(f"Pair {index + 1} · Block {block} · {steps} · value A ____ · value B ____")
+    if design == "sequential-before-after":
+        lines.append(f"Design: {pairs} captures in each state, {blocks} session(s), before then after")
+        lines.extend(["", "These rows are not pairs. Record every A capture before the change and every B",
+                      "capture after it, in the same scene. The summary is descriptive, so do not",
+                      "expect a decision.", ""])
+        for row in range(1, pairs + 1):
+            block = ((row - 1) % blocks) + 1
+            lines.append(f"Row {row} · Block {block} · {state_a} ____ · {state_b} ____")
+    else:
+        lines.append(f"Design: {pairs} matched pairs in {blocks} block(s)")
+        lines.extend(["", "Run this order, one pair at a time. Record one summary per run.", ""])
+        for index, sequence in enumerate(orders):
+            block = (index % blocks) + 1
+            steps = " then ".join(state_a if state == "A" else state_b for state in sequence)
+            lines.append(f"Pair {index + 1} · Block {block} · {steps} · value A ____ · value B ____")
     lines.extend(["", "Restore the changed setting after the trial and record the verified final state."])
     return lines
 
@@ -163,6 +191,7 @@ def to_manifest(plan):
         "kind": "matched-run-manifest",
         "method": plan["method"],
         "evidence": "planned",
+        "design": plan["design"],
         "experimentId": plan["experimentId"],
         "objective": plan["objective"],
         "factor": plan["factor"],
@@ -172,7 +201,7 @@ def to_manifest(plan):
         "comparisonScope": "single-change",
         "declaredChanges": [],
         "orderSeed": plan["orderSeed"],
-        "pairs": plan["pairs"],
+        "pairs": plan["pairs"] if plan["design"] == "counterbalanced-pairs" else 0,
         "blocks": plan["blocks"],
         "runs": plan["runs"],
     }
@@ -192,6 +221,7 @@ def main(argv=None):
     parser.add_argument("--direction", default="higher", choices=["higher", "lower"])
     parser.add_argument("--margin", type=float, default=None)
     parser.add_argument("--guardrail", action="append", default=[], dest="guardrails")
+    parser.add_argument("--design", default="counterbalanced-pairs", choices=list(DESIGNS))
     parser.add_argument("--json", action="store_true", help="Print the plan as JSON.")
     parser.add_argument("--out", help="Write the fillable manifest to this path.")
     parser.add_argument("--force", action="store_true", help="Replace an existing --out file.")
@@ -203,6 +233,7 @@ def main(argv=None):
         "blocks": args.blocks, "seed": args.seed, "metricId": args.metric_id,
         "metricUnit": args.unit, "direction": args.direction,
         "minimumWorthwhile": args.margin, "guardrails": args.guardrails,
+        "design": args.design,
     })
     if not result["ok"]:
         for error in result["errors"]:

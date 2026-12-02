@@ -75,6 +75,33 @@
         "pairsA": 8,
         "pairsB": 8
       }
+    },
+    {
+      "name": "a permanent before/after plan records every capture in order",
+      "input": {
+        "objective": "Check a permanent upgrade",
+        "factorName": "System package",
+        "stateA": "Before upgrade",
+        "stateB": "After upgrade",
+        "pairs": 3,
+        "blocks": 2,
+        "seed": "upgrade-2026-12",
+        "metricId": "averageFps",
+        "metricUnit": "fps",
+        "direction": "higher",
+        "minimumWorthwhile": 5,
+        "guardrails": ["Same scene and route"],
+        "design": "sequential-before-after"
+      },
+      "expect": {
+        "order": "AAABBB",
+        "blockOrder": "1,2,1,1,2,1",
+        "experimentId": "156b1142",
+        "runs": 6,
+        "pairsA": 3,
+        "pairsB": 3,
+        "design": "sequential-before-after"
+      }
     }
   ],
   "invalid": [
@@ -102,6 +129,11 @@
       "name": "negative margin",
       "input": { "objective": "x", "factorName": "f", "stateA": "a", "stateB": "b", "pairs": 4, "blocks": 1, "seed": "s", "metricId": "m", "metricUnit": "u", "direction": "higher", "minimumWorthwhile": -2 },
       "error": "positive number"
+    },
+    {
+      "name": "an unsupported design",
+      "input": { "objective": "x", "factorName": "f", "stateA": "a", "stateB": "b", "pairs": 4, "blocks": 1, "seed": "s", "metricId": "m", "metricUnit": "u", "direction": "higher", "design": "vibes" },
+      "error": "Design must be"
     },
     {
       "name": "too many guardrails",

@@ -21,8 +21,10 @@ Run an A/A pilot first when the workload or tool is new: two sets of identical-s
 
 Interleave matched pairs rather than running all of A and then all of B. Balance the order in advance — AB, BA, BA, AB, AB, BA is the shape — and record the seed used to generate it. `scripts/plan-runs.py` produces a balanced order from a recorded seed with the same contract as the website planner; the run list is reproducible and contains no measurements.
 
+- **Two supported designs.** A reversible change uses `--design counterbalanced-pairs`: balanced, seeded, alternating order, and the only design that supports a paired interval. A permanent change — a hardware swap — uses `--design sequential-before-after`: every A capture before the change, every B capture after it, reported as two descriptive groups with no interval and no decision. Never silently pair unrelated before and after samples, and never count repeated captures in one session as independent reboot-level observations.
+
 - **Blocks.** Distribute pairs across sessions or reboot blocks with the planner's block field. Five captures after one reboot are one observation of one system state, not five independent ones.
-- **Reboot-dependent changes.** Game Mode, GPU scheduling, driver installs and power-plan changes may need a restart. Reboot symmetrically: equal restart, wait and warm-up in both states, and multiple independent blocks.
+- **Restart-dependent changes.** Driver installs and power-plan changes may need a restart; the Windows 11 Game Mode toggle does not. When a restart is part of the protocol it is an experimental control: reboot both states, with equal restart, wait and warm-up, and treat each block as one observation of one system state rather than as a requirement of the feature.
 - **Warm and cold are different questions.** Shader compilation and asset streaming make the first run after launch different from the tenth. Pick one stratum, or report them separately with the same protocol.
 - **Keep the workload constant.** Same build, scene, camera, difficulty, weather/seed where available, resolution, scale, cap, sync, generation state and background load. Note anything that cannot be held constant.
 - **Instrumentation is a condition.** A capture tool or overlay can cost performance. Use it in both states, or absent from both states, and record which.

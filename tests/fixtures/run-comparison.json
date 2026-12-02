@@ -1,160 +1,711 @@
 {
   "method": "matched-runs-v1",
-  "note": "Every run value below is invented. The fixture checks arithmetic and decision rules, not any machine or game.",
+  "note": "Every metric value below is invented. The fixtures check the contract and the arithmetic, not any machine or game. Both implementations load this file unchanged.",
+  "base": {
+    "schemaVersion": 1,
+    "kind": "matched-run-manifest",
+    "method": "matched-runs-v1",
+    "evidence": "observed",
+    "design": "counterbalanced-pairs",
+    "experimentId": "e9fd2287",
+    "objective": "Hold the courtyard above 90 FPS at the current quality",
+    "factor": { "name": "Fixture setting", "a": "Current value", "b": "Proposed value" },
+    "primaryMetric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 3 },
+    "conditions": {
+      "game": "Fixture Game",
+      "build": "1.0",
+      "scene": "courtyard",
+      "capture.method": "presentmon-csv",
+      "capture.version": "2.3.0",
+      "metric.definition": "mean of displayed frames over the capture interval",
+      "frameStream": "application present",
+      "workload": "single player, no recording"
+    },
+    "comparisonScope": "single-change",
+    "declaredChanges": [],
+    "orderSeed": "courtyard-2026-12",
+    "pairs": 4,
+    "blocks": 1
+  },
   "cases": [
     {
-      "name": "four pairs with a positive mean and a wide interval",
-      "evidence": "synthetic",
-      "metric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 3 },
-      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "courtyard", "tool": "PresentMon 2.3.0", "method": "frametime-v1" },
-      "guardrails": [{ "id": "g1", "label": "Image quality accepted", "met": true }],
+      "name": "four pairs with a positive mean and an interval that spans the margin",
+      "manifest": { "evidence": "synthetic" },
       "runs": [
-        ["p1", "A", 80], ["p1", "B", 84],
-        ["p2", "A", 82], ["p2", "B", 85],
-        ["p3", "A", 81], ["p3", "B", 83],
-        ["p4", "A", 79], ["p4", "B", 84]
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 82 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 85 } },
+        { "id": "p3a", "pairId": "p3", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 81 } },
+        { "id": "p3b", "pairId": "p3", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 83 } },
+        { "id": "p4a", "pairId": "p4", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 79 } },
+        { "id": "p4b", "pairId": "p4", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
       ],
       "expect": {
+        "ok": true,
         "decision": "inconclusive",
         "reason": "interval-spans-margin",
-        "delta": { "n": 4, "mean": 3.5, "median": 3.5, "sd": 1.2909944, "min": 2, "max": 5 },
-        "interval": { "lower": 1.4457, "upper": 5.5543, "margin": 2.0543, "t": 3.1824463 },
+        "basis": "interval",
+        "delta": { "n": 4, "mean": 3.5, "median": 3.5, "sd": 1.2909944, "min": 2, "max": 5, "baseline": 80.5, "relative": 0.0434783 },
+        "interval": { "lower": 1.4457, "upper": 5.5543, "margin": 2.0543, "t": 3.1824463, "df": 3 },
         "states": {
           "a": { "runs": 4, "mean": 80.5, "sd": 1.2909944, "cv": 0.0160373, "min": 79, "max": 82 },
           "b": { "runs": 4, "mean": 84, "sd": 0.8164966, "cv": 0.0097202, "min": 83, "max": 85 }
-        }
+        },
+        "warnings": ["Practice data", "one session"],
+        "matching": ["build", "capture.method", "capture.version", "frameStream", "game", "metric.definition", "scene", "workload"]
       }
     },
     {
-      "name": "a difference inside the chosen margin is equivalent",
-      "evidence": "synthetic",
-      "metric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 1 },
-      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "street", "tool": "PresentMon 2.3.0" },
-      "guardrails": [],
+      "name": "a whole interval inside the chosen margin is equivalent",
+      "manifest": {
+        "evidence": "synthetic",
+        "primaryMetric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 1 }
+      },
       "runs": [
-        ["p1", "A", 100], ["p1", "B", 100.2],
-        ["p2", "A", 100.2], ["p2", "B", 100.1],
-        ["p3", "A", 99.9], ["p3", "B", 100.0],
-        ["p4", "A", 100.1], ["p4", "B", 100.1]
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 100 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 100.2 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 100.2 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 100.1 } },
+        { "id": "p3a", "pairId": "p3", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 99.9 } },
+        { "id": "p3b", "pairId": "p3", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 100 } },
+        { "id": "p4a", "pairId": "p4", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 100.1 } },
+        { "id": "p4b", "pairId": "p4", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 100.1 } }
       ],
       "expect": {
+        "ok": true,
         "decision": "equivalent",
         "reason": "interval-inside-margin",
+        "basis": "interval",
         "delta": { "n": 4, "mean": 0.05, "median": 0.05, "sd": 0.1290994, "min": -0.1, "max": 0.2 },
-        "interval": { "lower": -0.1554, "upper": 0.2554, "margin": 0.2054, "t": 3.1824463 }
+        "interval": { "lower": -0.1554, "upper": 0.2554, "margin": 0.2054, "t": 3.1824463, "df": 3 }
       }
     },
     {
-      "name": "a lower-is-better metric degrades when the interval sits below the margin",
-      "evidence": "synthetic",
-      "metric": { "id": "p99ms", "unit": "ms", "direction": "lower", "minimumWorthwhile": 2 },
-      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "market", "tool": "PresentMon 2.3.0" },
-      "guardrails": [],
+      "name": "a lower-is-better metric degrades when the interval sits below minus the margin",
+      "manifest": {
+        "evidence": "synthetic",
+        "pairs": 3,
+        "primaryMetric": { "id": "p99ms", "unit": "ms", "direction": "lower", "minimumWorthwhile": 2 }
+      },
       "runs": [
-        ["p1", "A", 30], ["p1", "B", 40],
-        ["p2", "A", 32], ["p2", "B", 42],
-        ["p3", "A", 31], ["p3", "B", 41]
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "p99ms": 30 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "p99ms": 40 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "p99ms": 32 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "p99ms": 42 } },
+        { "id": "p3a", "pairId": "p3", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "p99ms": 31 } },
+        { "id": "p3b", "pairId": "p3", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "p99ms": 41 } }
       ],
       "expect": {
+        "ok": true,
         "decision": "degradation",
         "reason": "interval-below-margin",
+        "basis": "interval",
         "delta": { "n": 3, "mean": -10, "median": -10, "sd": 0, "min": -10, "max": -10 },
-        "interval": { "lower": -10, "upper": -10, "margin": 0, "t": 4.3026527 }
+        "interval": { "lower": -10, "upper": -10, "margin": 0, "t": 4.3026527, "df": 2 },
+        "zeroSpread": true,
+        "warnings": ["interval has no width"]
       }
     },
     {
       "name": "an undeclared scene difference is incomparable",
-      "evidence": "synthetic",
-      "metric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 2 },
-      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "courtyard", "tool": "PresentMon 2.3.0" },
-      "guardrails": [],
+      "manifest": { "evidence": "synthetic", "pairs": 2 },
+      "runConditions": { "B": { "scene": "courtyard-night" } },
       "runs": [
-        ["p1", "A", 70], ["p1", "B", 74],
-        ["p2", "A", 72], ["p2", "B", 75, { "scene": "courtyard-night" }]
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 70 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 74 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 72 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 75 } }
       ],
       "expect": {
+        "ok": true,
         "decision": "incomparable",
-        "reason": "condition-difference",
+        "reason": "condition-differs",
+        "basis": "condition",
         "differing": ["scene"]
       }
     },
     {
       "name": "a missing run leaves two usable pairs and a wide interval",
-      "evidence": "synthetic",
-      "metric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 2 },
-      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "dock", "tool": "PresentMon 2.3.0" },
-      "guardrails": [],
+      "manifest": { "evidence": "synthetic", "pairs": 3 },
       "runs": [
-        ["p1", "A", 70], ["p1", "B", 74],
-        ["p2", "A", 72], ["p2", "B", 75],
-        ["p3", "A", 71], ["p3", "B", null, null, "missing"]
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 70 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 74 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 72 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 75 } },
+        { "id": "p3a", "pairId": "p3", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 71 } },
+        { "id": "p3b", "pairId": "p3", "blockId": 1, "sequence": 2, "state": "B", "status": "missing", "metrics": { "averageFps": null } }
       ],
       "expect": {
+        "ok": true,
         "decision": "inconclusive",
         "reason": "interval-spans-margin",
         "delta": { "n": 2, "mean": 3.5, "median": 3.5, "sd": 0.7071068, "min": 3, "max": 4 },
-        "interval": { "lower": -2.8531, "upper": 9.8531, "margin": 6.3531, "t": 12.7062047 },
+        "interval": { "lower": -2.8531, "upper": 9.8531, "margin": 6.3531, "t": 12.7062047, "df": 1 },
         "excluded": ["p3"]
       }
     },
     {
       "name": "a failed guardrail blocks an otherwise positive result",
-      "evidence": "synthetic",
-      "metric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 1 },
-      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "courtyard", "tool": "PresentMon 2.3.0" },
-      "guardrails": [{ "id": "g1", "label": "Image quality accepted", "met": false }],
+      "manifest": {
+        "evidence": "synthetic",
+        "guardrails": [
+          { "id": "g1", "label": "Image quality accepted", "met": false },
+          { "id": "g2", "label": "No new thermal warning", "met": true }
+        ]
+      },
       "runs": [
-        ["p1", "A", 80], ["p1", "B", 84],
-        ["p2", "A", 82], ["p2", "B", 85],
-        ["p3", "A", 81], ["p3", "B", 83],
-        ["p4", "A", 79], ["p4", "B", 84]
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 82 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 85 } },
+        { "id": "p3a", "pairId": "p3", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 81 } },
+        { "id": "p3b", "pairId": "p3", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 83 } },
+        { "id": "p4a", "pairId": "p4", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 79 } },
+        { "id": "p4b", "pairId": "p4", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
       ],
-      "expect": { "decision": "degradation", "reason": "guardrail-failed" }
+      "expect": {
+        "ok": true,
+        "decision": "degradation",
+        "reason": "guardrail-failed",
+        "basis": "guardrail",
+        "failedGuardrails": ["g1"]
+      }
     },
     {
       "name": "no chosen margin cannot support a keep decision",
-      "evidence": "synthetic",
-      "metric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": null },
-      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "courtyard", "tool": "PresentMon 2.3.0" },
-      "guardrails": [],
-      "runs": [["p1", "A", 80], ["p1", "B", 84], ["p2", "A", 82], ["p2", "B", 85]],
-      "expect": { "decision": "insufficient-evidence", "reason": "no-margin" }
-    },
-    {
-      "name": "a declared package difference stays comparable and is reported",
-      "evidence": "synthetic",
-      "metric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 2 },
-      "conditions": { "game": "Fixture Game", "build": "1.0", "scene": "courtyard", "tool": "PresentMon 2.3.0", "hardware.gpu": "Fixture GPU A" },
-      "scope": "package",
-      "declared": ["hardware.gpu"],
-      "guardrails": [],
+      "manifest": {
+        "evidence": "synthetic",
+        "pairs": 3,
+        "primaryMetric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": null }
+      },
       "runs": [
-        ["p1", "A", 60], ["p1", "B", 80, { "hardware.gpu": "Fixture GPU B" }],
-        ["p2", "A", 61], ["p2", "B", 81, { "hardware.gpu": "Fixture GPU B" }]
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 90 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 81 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 91 } },
+        { "id": "p3a", "pairId": "p3", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 82 } },
+        { "id": "p3b", "pairId": "p3", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 92 } }
       ],
       "expect": {
+        "ok": true,
+        "decision": "insufficient-evidence",
+        "reason": "no-margin",
+        "basis": "evidence"
+      }
+    },
+    {
+      "name": "a declared, state-stable package difference stays comparable",
+      "manifest": {
+        "evidence": "synthetic",
+        "pairs": 3,
+        "comparisonScope": "package",
+        "declaredChanges": ["hardware.gpu"],
+        "primaryMetric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 2 },
+        "conditions": {
+          "game": "Fixture Game",
+          "build": "1.0",
+          "scene": "courtyard",
+          "capture.method": "presentmon-csv",
+          "capture.version": "2.3.0",
+          "metric.definition": "mean of displayed frames over the capture interval",
+          "frameStream": "application present",
+          "workload": "single player, no recording",
+          "hardware.gpu": "Fixture GPU A"
+        }
+      },
+      "runConditions": { "B": { "hardware.gpu": "Fixture GPU B" } },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 60 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 61 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 83 } },
+        { "id": "p3a", "pairId": "p3", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 62 } },
+        { "id": "p3b", "pairId": "p3", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 79 } }
+      ],
+      "expect": {
+        "ok": true,
         "decision": "improvement",
         "reason": "interval-above-margin",
-        "declared": ["hardware.gpu"],
-        "delta": { "n": 2, "mean": 20, "median": 20, "sd": 0, "min": 20, "max": 20 }
+        "basis": "interval",
+        "delta": { "n": 3, "mean": 19.6666667, "median": 20, "sd": 2.5166115, "min": 17, "max": 22, "baseline": 61, "relative": 0.3224044 },
+        "interval": { "lower": 13.415, "upper": 25.9183, "margin": 6.2517, "t": 4.3026527, "df": 2 },
+        "declared": ["hardware.gpu"]
       }
-    }
-  ],
-  "invalid": [
+    },
     {
-      "name": "a declared difference needs package scope",
-      "patch": { "comparisonScope": "single-change", "declaredChanges": ["hardware.gpu"] },
-      "error": "comparisonScope"
+      "name": "a planned manifest is never an observed comparison",
+      "manifest": { "evidence": "planned", "pairs": 2 },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "planned", "metrics": {} },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "planned", "metrics": {} },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "planned", "metrics": {} },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "planned", "metrics": {} }
+      ],
+      "expect": {
+        "ok": true,
+        "decision": "insufficient-evidence",
+        "reason": "not-recorded",
+        "basis": "evidence",
+        "counts": { "recorded": 4, "usable": 0, "planned": 4 }
+      }
+    },
+    {
+      "name": "an observed manifest with one unfinished run is not-recorded",
+      "manifest": {},
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 82 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 85 } },
+        { "id": "p3a", "pairId": "p3", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 81 } },
+        { "id": "p3b", "pairId": "p3", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 83 } },
+        { "id": "p4a", "pairId": "p4", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 79 } },
+        { "id": "p4b", "pairId": "p4", "blockId": 1, "sequence": 1, "state": "B", "status": "planned", "metrics": {} }
+      ],
+      "expect": {
+        "ok": true,
+        "decision": "insufficient-evidence",
+        "reason": "not-recorded",
+        "basis": "evidence",
+        "counts": { "recorded": 8, "usable": 7, "planned": 1 }
+      }
+    },
+    {
+      "name": "a planned run carrying a value is refused",
+      "manifest": { "pairs": 1 },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "planned", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "must not carry" }
+    },
+    {
+      "name": "two absent required conditions do not establish comparability",
+      "manifest": {
+        "pairs": 2,
+        "conditions": {
+          "game": "Fixture Game",
+          "build": "1.0",
+          "scene": "courtyard",
+          "capture.method": "presentmon-csv",
+          "capture.version": "2.3.0",
+          "metric.definition": "mean of displayed frames over the capture interval",
+          "frameStream": "application present"
+        }
+      },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 82 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 85 } }
+      ],
+      "expect": {
+        "ok": true,
+        "decision": "incomparable",
+        "reason": "condition-unestablished",
+        "basis": "condition",
+        "missingRequired": ["workload"]
+      }
+    },
+    {
+      "name": "an explicit null is not the same as an absent value",
+      "manifest": {
+        "pairs": 2,
+        "conditions": {
+          "game": "Fixture Game",
+          "build": "1.0",
+          "scene": "courtyard",
+          "capture.method": "presentmon-csv",
+          "capture.version": "2.3.0",
+          "metric.definition": "mean of displayed frames over the capture interval",
+          "workload": "single player, no recording"
+        }
+      },
+      "runConditions": { "A": { "frameStream": null } },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 82 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 85 } }
+      ],
+      "expect": {
+        "ok": true,
+        "decision": "incomparable",
+        "reason": "condition-unestablished",
+        "missingRequired": ["frameStream"]
+      }
+    },
+    {
+      "name": "a number and a string with the same text are different conditions",
+      "manifest": {
+        "pairs": 2,
+        "conditions": {
+          "game": "Fixture Game",
+          "build": "1.0",
+          "scene": 12,
+          "capture.method": "presentmon-csv",
+          "capture.version": "2.3.0",
+          "metric.definition": "mean of displayed frames over the capture interval",
+          "frameStream": "application present",
+          "workload": "single player, no recording"
+        }
+      },
+      "runConditions": { "B": { "scene": "12" } },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 82 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 85 } }
+      ],
+      "expect": {
+        "ok": true,
+        "decision": "incomparable",
+        "reason": "condition-differs",
+        "differing": ["scene"],
+        "warnings": ["changed type"]
+      }
+    },
+    {
+      "name": "a condition that changes inside one state is unstable",
+      "manifest": { "pairs": 2 },
+      "runConditions": { "B": { "scene": "courtyard-night" } },
+      "runConditionOverrides": { "p2b": { "scene": "courtyard" } },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 82 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 85 } }
+      ],
+      "expect": {
+        "ok": true,
+        "decision": "incomparable",
+        "reason": "condition-unstable",
+        "unstable": ["scene"]
+      }
+    },
+    {
+      "name": "two runs of the same state in one pair are refused",
+      "manifest": { "pairs": 1 },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1a-again", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 81 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "declares 2 A runs" }
+    },
+    {
+      "name": "a pair may not span sessions",
+      "manifest": { "pairs": 1, "blocks": 2 },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 2, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "spans blocks" }
+    },
+    {
+      "name": "two runs in one pair sharing a sequence are refused",
+      "manifest": { "pairs": 1 },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "same sequence" }
+    },
+    {
+      "name": "duplicate run ids are refused",
+      "manifest": { "pairs": 1 },
+      "runs": [
+        { "id": "same", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "same", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "must be unique" }
+    },
+    {
+      "name": "the declared pair count must match the runs",
+      "manifest": { "pairs": 4 },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "pairs says" }
+    },
+    {
+      "name": "a malformed guardrail value is refused",
+      "manifest": { "pairs": 2, "guardrails": [{ "id": "g1", "label": "Quality", "met": "yes" }] },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 82 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 85 } }
+      ],
+      "expect": { "ok": false, "error": "must set met to true, false or null" }
+    },
+    {
+      "name": "duplicate guardrail ids are refused",
+      "manifest": {
+        "pairs": 2,
+        "guardrails": [
+          { "id": "g1", "label": "Quality", "met": true },
+          { "id": "g1", "label": "Stability", "met": true }
+        ]
+      },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 82 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 85 } }
+      ],
+      "expect": { "ok": false, "error": "listed twice" }
+    },
+    {
+      "name": "an unrecorded guardrail withholds a keep decision",
+      "manifest": { "pairs": 3, "guardrails": [{ "id": "g1", "label": "Image quality accepted" }] },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 90 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 81 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 91 } },
+        { "id": "p3a", "pairId": "p3", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 82 } },
+        { "id": "p3b", "pairId": "p3", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 92 } }
+      ],
+      "expect": {
+        "ok": true,
+        "decision": "insufficient-evidence",
+        "reason": "guardrail-unrecorded",
+        "basis": "guardrail",
+        "unknownGuardrails": ["g1"]
+      }
+    },
+    {
+      "name": "a failed guardrail stays visible when the measurement is insufficient",
+      "manifest": { "pairs": 1, "guardrails": [{ "id": "g1", "label": "No new stutter", "met": false }] },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": {
+        "ok": true,
+        "decision": "degradation",
+        "reason": "guardrail-failed",
+        "basis": "guardrail",
+        "failedGuardrails": ["g1"]
+      }
+    },
+    {
+      "name": "an incomparable comparison still reports the failed guardrail",
+      "manifest": {
+        "pairs": 2,
+        "guardrails": [{ "id": "g1", "label": "No new stutter", "met": false }]
+      },
+      "runConditions": { "B": { "scene": "courtyard-night" } },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 82 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 85 } }
+      ],
+      "expect": {
+        "ok": true,
+        "decision": "incomparable",
+        "reason": "condition-differs",
+        "failedGuardrails": ["g1"],
+        "warnings": ["Guardrail g1 failed"]
+      }
+    },
+    {
+      "name": "an abandoned experiment has no usable runs",
+      "manifest": { "pairs": 2 },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "abandoned", "metrics": {} },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "abandoned", "metrics": {} },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "abandoned", "metrics": {} },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "abandoned", "metrics": {} }
+      ],
+      "expect": {
+        "ok": true,
+        "decision": "insufficient-evidence",
+        "reason": "no-usable-runs",
+        "basis": "evidence"
+      }
+    },
+    {
+      "name": "one usable pair has no interval",
+      "manifest": { "pairs": 2 },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 82 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "excluded", "metrics": { "averageFps": 85 } }
+      ],
+      "expect": {
+        "ok": true,
+        "decision": "insufficient-evidence",
+        "reason": "fewer-than-two-pairs",
+        "basis": "evidence",
+        "delta": { "n": 1, "mean": 4, "median": 4, "sd": null, "min": 4, "max": 4 }
+      }
+    },
+    {
+      "name": "a permanent upgrade is descriptive only",
+      "manifest": {
+        "pairs": 0,
+        "blocks": 2,
+        "design": "sequential-before-after"
+      },
+      "runs": [
+        { "id": "s1a", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 60 } },
+        { "id": "s2a", "blockId": 2, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 61 } },
+        { "id": "s1b", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "s2b", "blockId": 2, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 82 } }
+      ],
+      "expect": {
+        "ok": true,
+        "decision": "insufficient-evidence",
+        "reason": "design-withholds-inference",
+        "basis": "design",
+        "interval": null,
+        "pairs": 0,
+        "states": {
+          "a": { "runs": 2, "mean": 60.5, "sd": 0.7071068, "cv": 0.0116877, "min": 60, "max": 61 },
+          "b": { "runs": 2, "mean": 81, "sd": 1.4142136, "cv": 0.0174594, "min": 80, "max": 82 }
+        },
+        "independence": "withheld"
+      }
+    },
+    {
+      "name": "a sequential run may not declare a pair",
+      "manifest": { "pairs": 0, "design": "sequential-before-after" },
+      "runs": [
+        { "id": "s1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 60 } },
+        { "id": "s1b", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 80 } }
+      ],
+      "expect": { "ok": false, "error": "must not set pairId" }
+    },
+    {
+      "name": "a session whose direction disagrees is reported",
+      "manifest": { "pairs": 4, "blocks": 2, "primaryMetric": { "id": "averageFps", "unit": "fps", "direction": "higher", "minimumWorthwhile": 2 } },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } },
+        { "id": "p2a", "pairId": "p2", "blockId": 1, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 82 } },
+        { "id": "p2b", "pairId": "p2", "blockId": 1, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 87 } },
+        { "id": "p3a", "pairId": "p3", "blockId": 2, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 85 } },
+        { "id": "p3b", "pairId": "p3", "blockId": 2, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 83 } },
+        { "id": "p4a", "pairId": "p4", "blockId": 2, "sequence": 2, "state": "A", "status": "ok", "metrics": { "averageFps": 83 } },
+        { "id": "p4b", "pairId": "p4", "blockId": 2, "sequence": 1, "state": "B", "status": "ok", "metrics": { "averageFps": 82 } }
+      ],
+      "expect": {
+        "ok": true,
+        "decision": "inconclusive",
+        "reason": "interval-spans-margin",
+        "delta": { "n": 4, "mean": 1.5, "median": 1.5, "sd": 3.5118846, "min": -2, "max": 5 },
+        "interval": { "lower": -4.0882, "upper": 7.0882, "margin": 5.5882, "t": 3.1824463, "df": 3 },
+        "blocks": [{ "blockId": 1, "pairs": 2, "meanEffect": 4.5 }, { "blockId": 2, "pairs": 2, "meanEffect": -1.5 }],
+        "warnings": ["not the same in every session"]
+      }
+    },
+    {
+      "name": "a metric value beyond the supported magnitude is refused",
+      "manifest": { "pairs": 1 },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 10000000000000 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "out-of-range" }
+    },
+    {
+      "name": "a boolean metric value is refused",
+      "manifest": { "pairs": 1 },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": true } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "non-numeric" }
+    },
+    {
+      "name": "an unsupported method is refused",
+      "manifest": { "method": "matched-runs-v2", "pairs": 1 },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "method must be" }
+    },
+    {
+      "name": "an invalid metric direction is refused",
+      "manifest": {
+        "pairs": 1,
+        "primaryMetric": { "id": "averageFps", "unit": "fps", "direction": "better", "minimumWorthwhile": 1 }
+      },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "primaryMetric.direction" }
     },
     {
       "name": "a declared difference outside the package allowlist is refused",
-      "patch": { "comparisonScope": "package", "declaredChanges": ["scene"] },
-      "error": "not an allowed package change"
+      "manifest": { "pairs": 1, "comparisonScope": "package", "declaredChanges": ["scene"] },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "not an allowed package change" }
     },
     {
-      "name": "a non-numeric metric value is refused",
-      "runs": [["p1", "A", "eighty"], ["p1", "B", 84]],
-      "error": "non-numeric"
+      "name": "a declared difference needs package scope",
+      "manifest": { "pairs": 1, "comparisonScope": "single-change", "declaredChanges": ["hardware.gpu"] },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "comparisonScope" }
+    },
+    {
+      "name": "package scope without a declared change is refused",
+      "manifest": { "pairs": 1, "comparisonScope": "package", "declaredChanges": [] },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "requires at least one declared change" }
+    },
+    {
+      "name": "an unsupported comparison scope is refused rather than defaulted",
+      "manifest": { "pairs": 1, "comparisonScope": "everything" },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "comparisonScope must be" }
+    },
+    {
+      "name": "an unsupported run status is refused",
+      "manifest": { "pairs": 1 },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "done", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "unsupported status" }
+    },
+    {
+      "name": "a missing experiment identity is refused",
+      "manifest": { "experimentId": "not-hex!!", "pairs": 1 },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "experimentId" }
+    },
+    {
+      "name": "an unsupported design is refused",
+      "manifest": { "pairs": 1, "design": "vibes" },
+      "runs": [
+        { "id": "p1a", "pairId": "p1", "blockId": 1, "sequence": 1, "state": "A", "status": "ok", "metrics": { "averageFps": 80 } },
+        { "id": "p1b", "pairId": "p1", "blockId": 1, "sequence": 2, "state": "B", "status": "ok", "metrics": { "averageFps": 84 } }
+      ],
+      "expect": { "ok": false, "error": "design must be" }
     }
   ]
 }
